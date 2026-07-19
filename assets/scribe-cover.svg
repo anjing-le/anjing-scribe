@@ -1,0 +1,86 @@
+<svg width="1200" height="680" viewBox="0 0 1200 680" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">静写沉浸式写作界面</title>
+  <desc id="desc">一个安静的 macOS 写作窗口，当前句清晰，上下文淡出，底部显示本地语音输入，右侧有一条可控的修订建议。</desc>
+  <defs>
+    <linearGradient id="bg" x1="108" y1="24" x2="1110" y2="664" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F3F8EC"/>
+      <stop offset="0.5" stop-color="#FFFDF7"/>
+      <stop offset="1" stop-color="#F7F2EA"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="540" y1="0" x2="690" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#79B36A" stop-opacity="0.45"/>
+      <stop offset="0.5" stop-color="#568D49"/>
+      <stop offset="1" stop-color="#79B36A" stop-opacity="0.45"/>
+    </linearGradient>
+    <filter id="shadow" x="34" y="21" width="1132" height="642" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="20" stdDeviation="24" flood-color="#464137" flood-opacity="0.14"/>
+    </filter>
+    <filter id="soft" x="0" y="0" width="1200" height="680" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="34"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="680" rx="36" fill="url(#bg)"/>
+  <circle cx="102" cy="74" r="118" fill="#DDEFD5" fill-opacity="0.62" filter="url(#soft)"/>
+  <circle cx="1103" cy="606" r="132" fill="#F2DED0" fill-opacity="0.58" filter="url(#soft)"/>
+
+  <g filter="url(#shadow)">
+    <rect x="74" y="57" width="1052" height="566" rx="24" fill="#FBFAF5"/>
+    <rect x="74.75" y="57.75" width="1050.5" height="564.5" rx="23.25" stroke="#DEDCD3" stroke-width="1.5"/>
+  </g>
+
+  <path d="M74 105H1126" stroke="#E8E5DC"/>
+  <circle cx="103" cy="81" r="6" fill="#EF8E83"/>
+  <circle cx="124" cy="81" r="6" fill="#EBC16B"/>
+  <circle cx="145" cy="81" r="6" fill="#83BD77"/>
+  <text x="600" y="86" fill="#858279" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="14" text-anchor="middle">春日手记.md  ·  已保存</text>
+
+  <rect x="75" y="106" width="202" height="516" fill="#F3F2EB"/>
+  <path d="M277 106V622" stroke="#E3E1D8"/>
+  <text x="104" y="145" fill="#98958B" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12" font-weight="600" letter-spacing="1.6">最近稿件</text>
+  <rect x="91" y="161" width="170" height="58" rx="12" fill="#E7EFE1"/>
+  <path d="M108 179H121L127 185V203H108V179Z" stroke="#568D49" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M121 179V185H127" stroke="#568D49" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="139" y="186" fill="#343830" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="14" font-weight="600">春日手记</text>
+  <text x="139" y="205" fill="#88877E" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="11">刚刚</text>
+  <text x="108" y="250" fill="#55554F" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="14">未寄出的信</text>
+  <text x="108" y="282" fill="#55554F" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="14">七月读书笔记</text>
+  <text x="108" y="314" fill="#55554F" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="14">一次缓慢的散步</text>
+  <circle cx="176" cy="583" r="17" fill="#E2E9DD"/>
+  <path d="M176 575V591M168 583H184" stroke="#568D49" stroke-width="1.7" stroke-linecap="round"/>
+
+  <g font-family="Georgia, 'Songti SC', 'STSong', serif">
+    <text x="354" y="171" fill="#302F2B" font-size="25" font-weight="600">春天落在窗边以前</text>
+    <text x="354" y="218" fill="#77756D" fill-opacity="0.30" font-size="18">早晨的光从书架背后慢慢移过来，房间还没有完全醒。</text>
+    <text x="354" y="258" fill="#77756D" fill-opacity="0.30" font-size="18">我把昨晚没写完的句子重新打开，听见楼下有人推着车经过。</text>
+    <text x="354" y="319" fill="#292824" font-size="20">真正想记住的，也许不是发生了什么，</text>
+    <text x="354" y="358" fill="#292824" font-size="20">而是那一刻我们怎样感受到它。</text>
+    <rect x="721" y="337" width="2.5" height="28" rx="1.25" fill="#568D49"/>
+    <text x="354" y="419" fill="#77756D" fill-opacity="0.30" font-size="18">所以我先不急着给它一个结论，只让这些细小的声音留下来。</text>
+    <text x="354" y="459" fill="#77756D" fill-opacity="0.30" font-size="18">等到某一天再读，也许会知道当时的自己为什么停在这里。</text>
+  </g>
+
+  <g>
+    <rect x="745" y="370" width="315" height="88" rx="14" fill="#FFFDF8" stroke="#E3C4AF"/>
+    <circle cx="770" cy="394" r="8" fill="#F2DED0"/>
+    <path d="M767 394L769.5 396.5L774 391.5" stroke="#B56F45" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="788" y="398" fill="#8E654C" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12" font-weight="600">更自然的表达</text>
+    <text x="768" y="426" fill="#77756D" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="13">“感受到它”</text>
+    <path d="M848 421H913" stroke="#CF8D68" stroke-width="1.4"/>
+    <text x="923" y="426" fill="#37352F" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="13">“与它相遇”</text>
+    <text x="900" y="446" fill="#568D49" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="11">接受</text>
+    <text x="954" y="446" fill="#98958B" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="11">忽略</text>
+  </g>
+
+  <g>
+    <rect x="464" y="535" width="380" height="58" rx="29" fill="#F0F5EC" stroke="#D2E2CA"/>
+    <circle cx="498" cy="564" r="16" fill="#79B36A"/>
+    <path d="M498 554C495.8 554 494 555.8 494 558V564C494 566.2 495.8 568 498 568C500.2 568 502 566.2 502 564V558C502 555.8 500.2 554 498 554Z" stroke="white" stroke-width="1.5"/>
+    <path d="M491 563.5C491 567.4 494.1 570.5 498 570.5C501.9 570.5 505 567.4 505 563.5M498 570.5V574" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="526" y="560" fill="#454840" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="13" font-weight="600">正在听 · 完全本地</text>
+    <text x="526" y="578" fill="#8A8B84" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="11">你可以继续键入</text>
+    <path d="M692 565V561M702 570V556M712 575V551M722 568V558M732 572V554M742 566V560M752 574V552M762 569V557M772 565V561M782 571V555M792 567V559M802 565V561" stroke="url(#wave)" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+
+  <text x="1090" y="595" fill="#9B988F" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="11" text-anchor="end">句子聚焦  ·  1,284 字</text>
+</svg>
