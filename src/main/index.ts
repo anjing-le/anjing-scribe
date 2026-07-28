@@ -1,0 +1,70 @@
+import { app, BrowserWindow } from "electron";
+
+import { AiService } from "./ai/ai-service";
+import { AsrService } from "./asr/asr-service";
+import { FileService } from "./file-service";
+import { registerIpcHandlers } from "./ipc";
+import { MicrophoneService } from "./microphone-service";
+import { SettingsStore } from "./settings-store";
+import { createMainWindow, markApplicationQuitRequested } from "./window";
+
+app.setName("静写");
+
+const acquiredLock = app.requestSingleInstanceLock();
+if (!acquiredLock) app.quit();
+else {
+  let mainWindow: BrowserWindow | null = null;
+  let removeIpcHandlers: (() => void) | null = null;
+  let aiService: AiService | null = null;
+  let voiceService: AsrService | null = null;
+
+  const openWindow = (): void => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+      return;
+    }
+    mainWindow = createMainWindow();
+    const ownerId = mainWindow.webContents.id;
+    mainWindow.on("closed", () => {
+      aiService?.disposeOwner(ownerId);
+      voiceService?.dispose();
+      mainWindow = null;
+    });
+  };
+
+  app.on("second-instance", openWindow);
+  app.whenReady().then(() => {
+    const settings = new SettingsStore(app.getPath("userData"));
+    const files = new FileService(app.getPath("userData"), () => mainWindow);
+    aiService = new AiService(settings);
+    voiceService = new AsrService(settings);
+    removeIpcHandlers = registerIpcHandlers({
+      files,
+      settings,
+      ai: aiService,
+      voice: voiceService,
+      microphone: new MicrophoneService(),
+      getWindow: () => mainWindow,
+    });
+    openWindow();
+    app.on("activate", openWindow);
+  }).catch((error: unknown) => {
+    console.error("Failed to start Scribe", error);
+    app.quit();
+  });
+
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") app.quit();
+  });
+  app.on("before-quit", () => {
+    markApplicationQuitRequested();
+  });
+  app.on("will-quit", () => {
+    removeIpcHandlers?.();
+    removeIpcHandlers = null;
+    aiService?.dispose();
+    voiceService?.dispose();
+  });
+}

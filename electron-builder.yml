@@ -1,0 +1,29 @@
+appId: com.anjing.scribe
+productName: 静写
+copyright: Copyright © 2026 anjing-le
+
+directories:
+  output: release
+
+files:
+  - out/**
+  - package.json
+
+asarUnpack:
+  - node_modules/sherpa-onnx-node/**
+
+mac:
+  icon: assets/app-icon.icns
+  category: public.app-category.productivity
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  target:
+    - dmg
+    - zip
+  extendInfo:
+    NSMicrophoneUsageDescription: 静写需要使用麦克风，将你的声音实时转成文字。
+
+dmg:
+  title: 静写 ${version}
+
+publish: null

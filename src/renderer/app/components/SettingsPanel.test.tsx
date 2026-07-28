@@ -1,0 +1,168 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { ScribeDesktopApi } from "../../../shared/contracts";
+import { DEFAULT_SETTINGS } from "../defaults";
+import { SettingsPanel } from "./SettingsPanel";
+
+function installDesktopApi(selectModelDirectory: ReturnType<typeof vi.fn>) {
+  Object.defineProperty(window, "scribe", {
+    configurable: true,
+    value: {
+      voice: { selectModelDirectory },
+    } as unknown as ScribeDesktopApi,
+  });
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(window, "scribe");
+});
+
+describe("SettingsPanel appearance preview", () => {
+  it("previews every appearance control immediately without saving", async () => {
+    const onPreviewAppearance = vi.fn();
+    const onSave = vi.fn().mockResolvedValue(false);
+    const user = userEvent.setup();
+
+    render(
+      <SettingsPanel
+        error={null}
+        onClose={vi.fn()}
+        onPreviewAppearance={onPreviewAppearance}
+        onSave={onSave}
+        open
+        saving={false}
+        settings={structuredClone(DEFAULT_SETTINGS)}
+      />,
+    );
+
+    const expectedAppearance = structuredClone(DEFAULT_SETTINGS.appearance);
+
+    await user.click(screen.getByRole("button", { name: "深色" }));
+    expectedAppearance.theme = "dark";
+    expect(onPreviewAppearance).toHaveBeenLastCalledWith(expectedAppearance);
+
+    await user.click(screen.getByRole("button", { name: /Avenir/ }));
+    expectedAppearance.fontFamily = "Avenir Next";
+    expect(onPreviewAppearance).toHaveBeenLastCalledWith(expectedAppearance);
+
+    fireEvent.change(screen.getByRole("slider", { name: /字号/ }), { target: { value: "24" } });
+    expectedAppearance.fontSize = 24;
+    expect(onPreviewAppearance).toHaveBeenLastCalledWith(expectedAppearance);
+
+    await user.click(screen.getByRole("button", { name: "当前段" }));
+    expectedAppearance.focusMode = "paragraph";
+    expect(onPreviewAppearance).toHaveBeenLastCalledWith(expectedAppearance);
+
+    await user.click(screen.getByRole("checkbox", { name: /打字机模式/ }));
+    expectedAppearance.typewriterMode = false;
+    expect(onPreviewAppearance).toHaveBeenLastCalledWith(expectedAppearance);
+
+    fireEvent.change(screen.getByRole("slider", { name: /非当前文字亮度/ }), { target: { value: "0.42" } });
+    expectedAppearance.inactiveOpacity = 0.42;
+    expect(onPreviewAppearance).toHaveBeenLastCalledWith(expectedAppearance);
+
+    fireEvent.change(screen.getByRole("slider", { name: /打字机位置/ }), { target: { value: "0.5" } });
+    expectedAppearance.typewriterPosition = 0.5;
+    expect(onPreviewAppearance).toHaveBeenLastCalledWith(expectedAppearance);
+
+    expect(onPreviewAppearance).toHaveBeenCalledTimes(7);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("keeps AI and voice edits draft-only when the panel is cancelled", async () => {
+    const onClose = vi.fn();
+    const onPreviewAppearance = vi.fn();
+    const onSave = vi.fn().mockResolvedValue(false);
+    const user = userEvent.setup();
+
+    render(
+      <SettingsPanel
+        error={null}
+        onClose={onClose}
+        onPreviewAppearance={onPreviewAppearance}
+        onSave={onSave}
+        open
+        saving={false}
+        settings={structuredClone(DEFAULT_SETTINGS)}
+      />,
+    );
+
+    const baseUrl = screen.getByLabelText("Base URL");
+    const model = screen.getByLabelText("Model");
+    const apiKey = screen.getByLabelText(/API Key/);
+    const modelDirectory = screen.getByLabelText("模型目录");
+
+    await user.clear(baseUrl);
+    await user.type(baseUrl, "https://example.com/v1");
+    await user.type(model, "example-model");
+    await user.type(apiKey, "secret-key");
+    await user.type(modelDirectory, "/Users/writer/models/local");
+
+    expect(onPreviewAppearance).not.toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onPreviewAppearance).not.toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
+describe("SettingsPanel model directory picker", () => {
+  it("writes a selected native directory into the settings draft", async () => {
+    const selectedPath = "/Users/writer/models/paraformer";
+    const selectModelDirectory = vi.fn().mockResolvedValue({ ok: true, value: selectedPath });
+    const onSave = vi.fn().mockResolvedValue(false);
+    installDesktopApi(selectModelDirectory);
+    const user = userEvent.setup();
+
+    render(
+      <SettingsPanel
+        error={null}
+        onClose={vi.fn()}
+        onPreviewAppearance={vi.fn()}
+        onSave={onSave}
+        open
+        saving={false}
+        settings={structuredClone(DEFAULT_SETTINGS)}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "选择…" }));
+    const directoryInput = screen.getByLabelText("模型目录") as HTMLInputElement;
+    await waitFor(() => expect(directoryInput.value).toBe(selectedPath));
+
+    await user.click(screen.getByRole("button", { name: "保存设置" }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      voice: expect.objectContaining({ modelDirectory: selectedPath }),
+    }));
+  });
+
+  it("keeps the existing draft and shows no error when selection is cancelled", async () => {
+    const existingPath = "/Users/writer/models/existing";
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    settings.voice.modelDirectory = existingPath;
+    const selectModelDirectory = vi.fn().mockResolvedValue({ ok: true, value: null });
+    installDesktopApi(selectModelDirectory);
+    const user = userEvent.setup();
+
+    render(
+      <SettingsPanel
+        error={null}
+        onClose={vi.fn()}
+        onPreviewAppearance={vi.fn()}
+        onSave={vi.fn().mockResolvedValue(false)}
+        open
+        saving={false}
+        settings={settings}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "选择…" }));
+    const directoryInput = screen.getByLabelText("模型目录") as HTMLInputElement;
+    await waitFor(() => expect(directoryInput.value).toBe(existingPath));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
