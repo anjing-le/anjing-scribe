@@ -32,6 +32,9 @@ export const DEFAULT_SETTINGS: PublicSettings = {
     modelDirectory: "",
     sampleRate: 16000,
   },
+  updates: {
+    autoCheck: true,
+  },
 };
 
 export function createUntitledDocument(): MarkdownDocument {

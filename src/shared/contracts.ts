@@ -14,6 +14,12 @@ export type ErrorCode =
   | "ASR_UNAVAILABLE"
   | "ASR_MODEL_MISSING"
   | "ASR_ERROR"
+  | "UPDATE_RATE_LIMITED"
+  | "UPDATE_SCHEMA_INVALID"
+  | "UPDATE_ASSET_MISSING"
+  | "UPDATE_DOWNLOAD_FAILED"
+  | "UPDATE_INTEGRITY_FAILED"
+  | "UNSUPPORTED_PLATFORM"
   | "INTERNAL_ERROR";
 
 export interface AppError {
@@ -133,6 +139,122 @@ export interface RuntimeAppInfo {
   capabilities: PlatformCapabilities;
 }
 
+export type UpdateCheckSource = "automatic" | "manual";
+export type UpdateInstallationMode = "manual" | "automatic";
+export type UpdateErrorCode =
+  | "NETWORK_ERROR"
+  | "UPDATE_RATE_LIMITED"
+  | "UPDATE_SCHEMA_INVALID"
+  | "UPDATE_ASSET_MISSING"
+  | "UPDATE_DOWNLOAD_FAILED"
+  | "UPDATE_INTEGRITY_FAILED"
+  | "UNSUPPORTED_PLATFORM"
+  | "INTERNAL_ERROR";
+
+export type UpdateErrorReason =
+  | "offline"
+  | "rate-limited"
+  | "invalid-release"
+  | "asset-missing"
+  | "unsupported-platform"
+  | "download-failed"
+  | "integrity-failed"
+  | "internal";
+
+export interface UpdateCapabilities {
+  check: true;
+  download: "unavailable" | "available";
+  installation: UpdateInstallationMode;
+}
+
+export interface UpdateAssetSummary {
+  platform: DesktopPlatform;
+  architecture: DesktopArchitecture;
+  name: string;
+  sizeBytes: number;
+}
+
+export interface UpdateReleaseSummary {
+  version: string;
+  publishedAt: string;
+  notes: string;
+  releasePageUrl: string;
+  asset: UpdateAssetSummary;
+}
+
+interface UpdateStatusBase {
+  /** Changes for every check/download operation; renderers must ignore stale events. */
+  operationId: string;
+  capabilities: UpdateCapabilities;
+}
+
+interface UpdateCheckResultBase extends UpdateStatusBase {
+  source: UpdateCheckSource;
+  checkedAt: string;
+}
+
+export type UpdateCheckStatus =
+  | (UpdateStatusBase & { state: "idle"; lastCheckedAt: string | null })
+  | (UpdateStatusBase & { state: "checking"; source: UpdateCheckSource })
+  | (UpdateCheckResultBase & { state: "up-to-date" })
+  | (UpdateCheckResultBase & { state: "available"; release: UpdateReleaseSummary })
+  | (UpdateCheckResultBase & {
+      state: "ignored";
+      release: UpdateReleaseSummary;
+      /** Exact SemVer match only; a newer version must still be surfaced. */
+      ignoredVersion: string;
+    })
+  | (UpdateStatusBase & {
+      state: "error";
+      source: UpdateCheckSource | "download";
+      failedAt: string;
+      reason: UpdateErrorReason;
+      error: AppError & { code: UpdateErrorCode };
+    });
+
+/** Reserved for the verified-download phase. Stage 2 must not emit these states. */
+export type UpdateTransferStatus =
+  | (UpdateStatusBase & {
+      state: "downloading";
+      release: UpdateReleaseSummary;
+      receivedBytes: number;
+      totalBytes: number;
+    })
+  | (UpdateStatusBase & { state: "verifying"; release: UpdateReleaseSummary })
+  | (UpdateStatusBase & {
+      state: "ready-to-install";
+      release: UpdateReleaseSummary;
+      installation: UpdateInstallationMode;
+    });
+
+export type UpdateStatus = UpdateCheckStatus | UpdateTransferStatus;
+
+export interface CheckForUpdatesRequest {
+  source: UpdateCheckSource;
+}
+
+/** Renderer identifies only the release already selected and validated by main. */
+export interface UpdateVersionRequest {
+  version: string;
+}
+
+export interface CancelUpdateOperationRequest {
+  operationId: string;
+}
+
+export interface UpdatesApi {
+  getStatus(): Promise<Result<UpdateStatus>>;
+  check(request: CheckForUpdatesRequest): Promise<Result<UpdateStatus>>;
+  defer(request: UpdateVersionRequest): Promise<Result<UpdateStatus>>;
+  ignore(request: UpdateVersionRequest): Promise<Result<UpdateStatus>>;
+  /** Reserved until capabilities.download is `available`. */
+  download(request: UpdateVersionRequest): Promise<Result<UpdateStatus>>;
+  cancelDownload(request: CancelUpdateOperationRequest): Promise<Result<UpdateStatus>>;
+  openDownloaded(request: UpdateVersionRequest): Promise<Result<void>>;
+  openReleasePage(request: UpdateVersionRequest): Promise<Result<void>>;
+  onStatus(listener: (status: UpdateStatus) => void): () => void;
+}
+
 export interface ProviderConfiguration {
   baseUrl: string;
   model: string;
@@ -159,6 +281,9 @@ export interface PublicSettings {
     modelDirectory: string;
     sampleRate: number;
   };
+  updates?: {
+    autoCheck: boolean;
+  };
 }
 
 export type SecretUpdate =
@@ -174,6 +299,7 @@ export interface UpdateSettingsRequest {
     anthropic?: Partial<Omit<ProviderConfiguration, "apiKeyConfigured">>;
   };
   voice?: Partial<PublicSettings["voice"]>;
+  updates?: { autoCheck?: boolean };
   apiKeys?: Partial<Record<AiProviderKind, SecretUpdate>>;
 }
 
@@ -261,6 +387,7 @@ export interface ScribeDesktopApi {
   app: {
     getInfo(): Promise<Result<RuntimeAppInfo>>;
   };
+  updates: UpdatesApi;
   documents: DocumentsApi;
   settings: {
     get(): Promise<Result<PublicSettings>>;

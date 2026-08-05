@@ -2,6 +2,17 @@ export const IPC = {
   app: {
     getInfo: "app:get-info",
   },
+  updates: {
+    getStatus: "updates:get-status",
+    check: "updates:check",
+    defer: "updates:defer",
+    ignore: "updates:ignore",
+    download: "updates:download",
+    cancelDownload: "updates:cancel-download",
+    openDownloaded: "updates:open-downloaded",
+    openReleasePage: "updates:open-release-page",
+    statusChanged: "updates:status-changed",
+  },
   documents: {
     newDocument: "documents:new",
     open: "documents:open",

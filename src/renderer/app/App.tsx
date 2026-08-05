@@ -18,6 +18,7 @@ import { Sidebar } from "./components/Sidebar";
 import { Statusbar } from "./components/Statusbar";
 import { Titlebar, type SaveState } from "./components/Titlebar";
 import { RevisionPanel } from "./components/RevisionPanel";
+import { UpdateNotice } from "./components/UpdateNotice";
 import {
   FileConflictDialog,
   LeaveDocumentDialog,
@@ -28,6 +29,7 @@ import {
   DEFAULT_SETTINGS,
 } from "./defaults";
 import { useVoiceInput } from "./hooks/useVoiceInput";
+import { useUpdates } from "./hooks/useUpdates";
 import {
   findLocalSuggestions,
   isLocalSuggestionCurrent,
@@ -113,6 +115,7 @@ export function App() {
   const [decisionBusy, setDecisionBusy] = useState(false);
 
   const voice = useVoiceInput(editorRef, settings, appInfo?.capabilities.supportsVoiceInput);
+  const updates = useUpdates();
   const dirty = isDocumentDirty(documentState, savedContent);
   const counts = useMemo(() => countText(documentState.content), [documentState.content]);
   const providerConfig = settings.ai.activeProvider === "anthropic"
@@ -909,12 +912,24 @@ export function App() {
       <SettingsPanel
         appInfo={appInfo}
         error={settingsError}
+        onCheckUpdates={updates.check}
         onClose={closeSettings}
         onPreviewAppearance={setAppearancePreview}
         onSave={saveSettings}
         open={settingsOpen}
         saving={settingsSaving}
         settings={settings}
+        updatesAvailable={updates.available}
+      />
+
+      <UpdateNotice
+        busy={updates.busy}
+        onCheck={() => void updates.check()}
+        onDefer={() => void updates.defer()}
+        onDownload={() => void updates.download()}
+        onIgnore={() => void updates.ignore()}
+        onOpenReleasePage={() => void updates.openReleasePage()}
+        status={updates.status}
       />
 
       {leavePrompt && (

@@ -23,12 +23,13 @@ import {
   isPlainObject,
 } from "./validation";
 
-type StoredSettings = Omit<PublicSettings, "ai"> & {
+type StoredSettings = Omit<PublicSettings, "ai" | "updates"> & {
   ai: {
     activeProvider: AiProviderKind;
     openaiCompatible: Omit<PublicSettings["ai"]["openaiCompatible"], "apiKeyConfigured">;
     anthropic: Omit<PublicSettings["ai"]["anthropic"], "apiKeyConfigured">;
   };
+  updates: { autoCheck: boolean };
 };
 
 interface StoredSecrets {
@@ -57,6 +58,7 @@ const DEFAULT_SETTINGS: StoredSettings = {
     anthropic: { baseUrl: "https://api.anthropic.com", model: "" },
   },
   voice: { modelDirectory: "", sampleRate: 16_000 },
+  updates: { autoCheck: true },
 };
 
 export class SettingsStore {
@@ -165,6 +167,12 @@ export class SettingsStore {
       }
       if (request.voice.sampleRate !== undefined) {
         next.voice.sampleRate = assertNumber(request.voice.sampleRate, "采样率", { min: 8_000, max: 48_000, integer: true });
+      }
+    }
+    if (request.updates !== undefined) {
+      if (!isPlainObject(request.updates)) throw new ServiceError("INVALID_ARGUMENT", "更新设置格式不正确");
+      if (request.updates.autoCheck !== undefined) {
+        next.updates.autoCheck = assertBoolean(request.updates.autoCheck, "自动检查更新");
       }
     }
     return next;

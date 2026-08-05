@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, shell } from "electron";
 
 import { AiService } from "./ai/ai-service";
 import { AsrService } from "./asr/asr-service";
@@ -7,6 +7,7 @@ import { registerIpcHandlers } from "./ipc";
 import { MicrophoneService } from "./microphone-service";
 import { createRuntimeAppInfo } from "./platform";
 import { SettingsStore } from "./settings-store";
+import { UpdateService } from "./updates";
 import { createMainWindow, markApplicationQuitRequested } from "./window";
 
 app.setName("静写");
@@ -18,6 +19,7 @@ else {
   let removeIpcHandlers: (() => void) | null = null;
   let aiService: AiService | null = null;
   let voiceService: AsrService | null = null;
+  let updateService: UpdateService | null = null;
 
   const openWindow = (): void => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -36,11 +38,20 @@ else {
   };
 
   app.on("second-instance", openWindow);
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     const settings = new SettingsStore(app.getPath("userData"));
     const files = new FileService(app.getPath("userData"), () => mainWindow);
     aiService = new AiService(settings);
     voiceService = new AsrService(settings);
+    updateService = new UpdateService({
+      userDataPath: app.getPath("userData"),
+      appVersion: app.getVersion(),
+      platform: process.platform,
+      arch: process.arch,
+      fetch: globalThis.fetch,
+      openExternal: async (url) => { await shell.openExternal(url); },
+    });
+    await updateService.initialize((await settings.get()).updates?.autoCheck ?? true);
     removeIpcHandlers = registerIpcHandlers({
       appInfo: createRuntimeAppInfo({
         name: app.getName(),
@@ -50,6 +61,7 @@ else {
       }),
       files,
       settings,
+      updates: updateService,
       ai: aiService,
       voice: voiceService,
       microphone: new MicrophoneService(),
@@ -73,5 +85,6 @@ else {
     removeIpcHandlers = null;
     aiService?.dispose();
     voiceService?.dispose();
+    updateService?.dispose();
   });
 }

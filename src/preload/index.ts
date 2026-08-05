@@ -5,6 +5,7 @@ import type {
   AsrEvent,
   DocumentChangeEvent,
   ScribeDesktopApi,
+  UpdateStatus,
   WindowCloseRequest,
 } from "../shared/contracts";
 import { IPC } from "../shared/ipc";
@@ -45,9 +46,25 @@ const revise = (request: Parameters<ScribeDesktopApi["ai"]["revise"]>[0]) =>
   ipcRenderer.invoke(IPC.ai.revise, request);
 const cancel = (streamId: string) => ipcRenderer.invoke(IPC.ai.cancel, streamId);
 
+const unavailable = <T>(): Promise<import("../shared/contracts").Result<T>> => Promise.resolve({
+  ok: false,
+  error: { code: "UPDATE_DOWNLOAD_FAILED", message: "当前版本尚未开放应用内下载", retryable: false },
+});
+
 const api: ScribeDesktopApi = {
   app: {
     getInfo: () => ipcRenderer.invoke(IPC.app.getInfo),
+  },
+  updates: {
+    getStatus: () => ipcRenderer.invoke(IPC.updates.getStatus),
+    check: (request) => ipcRenderer.invoke(IPC.updates.check, request),
+    defer: (request) => ipcRenderer.invoke(IPC.updates.defer, request),
+    ignore: (request) => ipcRenderer.invoke(IPC.updates.ignore, request),
+    download: () => unavailable(),
+    cancelDownload: () => unavailable(),
+    openDownloaded: () => unavailable(),
+    openReleasePage: (request) => ipcRenderer.invoke(IPC.updates.openReleasePage, request),
+    onStatus: (listener) => onEvent<UpdateStatus>(IPC.updates.statusChanged, listener),
   },
   documents,
   settings: {

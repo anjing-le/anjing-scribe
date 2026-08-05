@@ -14,7 +14,9 @@ interface SettingsPanelProps {
   settings: PublicSettings;
   saving: boolean;
   error: string | null;
+  updatesAvailable?: boolean;
   onClose(): void;
+  onCheckUpdates?(): Promise<boolean>;
   onPreviewAppearance(appearance: PublicSettings["appearance"]): void;
   onSave(request: UpdateSettingsRequest): Promise<boolean>;
 }
@@ -38,7 +40,9 @@ export function SettingsPanel({
   settings,
   saving,
   error,
+  updatesAvailable = false,
   onClose,
+  onCheckUpdates,
   onPreviewAppearance,
   onSave,
 }: SettingsPanelProps) {
@@ -47,6 +51,7 @@ export function SettingsPanel({
   const [clearApiKey, setClearApiKey] = useState(false);
   const [selectingModelDirectory, setSelectingModelDirectory] = useState(false);
   const [modelDirectoryError, setModelDirectoryError] = useState<string | null>(null);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -64,6 +69,7 @@ export function SettingsPanel({
   const deviceLabel = appInfo?.capabilities.platform === "macos" ? "这台 Mac" : "这台设备";
   const voiceCapabilityKnown = appInfo !== null;
   const voiceSupported = appInfo?.capabilities.supportsVoiceInput === true;
+  const updatePreferences = draft.updates ?? { autoCheck: true };
 
   const providerHint = useMemo(() => {
     if (apiKey) return `将安全保存到${secureStorageName}`;
@@ -154,6 +160,7 @@ export function SettingsPanel({
         },
       },
       voice: draft.voice,
+      updates: updatePreferences,
       apiKeys: {
         [provider]: apiKey
           ? { action: "replace", value: apiKey }
@@ -164,6 +171,16 @@ export function SettingsPanel({
     };
     const didSave = await onSave(request);
     if (didSave) onClose();
+  }
+
+  async function checkUpdates() {
+    if (!onCheckUpdates || !updatesAvailable) return;
+    setCheckingUpdates(true);
+    try {
+      await onCheckUpdates();
+    } finally {
+      setCheckingUpdates(false);
+    }
   }
 
   if (!open) return null;
@@ -285,6 +302,35 @@ export function SettingsPanel({
                   value={draft.appearance.typewriterPosition}
                 />
               </div>
+            </section>
+
+            <section className="setting-section">
+              <div className="setting-section__heading">
+                <h3>应用更新</h3>
+                <p>自动检查在后台进行，不会遮挡编辑器或打断保存。</p>
+              </div>
+              <label className="switch-row">
+                <span>
+                  <strong>自动检查更新</strong>
+                  <small>关闭后仍可随时手动检查</small>
+                </span>
+                <input
+                  checked={updatePreferences.autoCheck}
+                  onChange={(event) => setDraft((current) => ({
+                    ...current,
+                    updates: { autoCheck: event.target.checked },
+                  }))}
+                  type="checkbox"
+                />
+              </label>
+              <button
+                className="button button--quiet"
+                disabled={!updatesAvailable || checkingUpdates}
+                onClick={() => void checkUpdates()}
+                type="button"
+              >
+                {checkingUpdates ? "正在检查…" : updatesAvailable ? "手动检查更新" : "桌面更新服务不可用"}
+              </button>
             </section>
 
             <section className="setting-section">

@@ -34,6 +34,7 @@
     "lucide-react": "1.0.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
+    "semver": "^7.7.2",
     "zod": "4.3.6"
   },
   "optionalDependencies": {
@@ -45,6 +46,7 @@
     "@types/node": "24.10.1",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
+    "@types/semver": "^7.7.1",
     "@vitejs/plugin-react": "5.1.2",
     "electron": "43.0.0",
     "electron-builder": "26.15.3",

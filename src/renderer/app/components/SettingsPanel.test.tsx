@@ -222,3 +222,33 @@ describe("SettingsPanel model directory picker", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
+
+describe("SettingsPanel updates", () => {
+  it("toggles automatic checks and can request a manual check", async () => {
+    const onSave = vi.fn().mockResolvedValue(false);
+    const onCheckUpdates = vi.fn().mockResolvedValue(true);
+    const user = userEvent.setup();
+    render(
+      <SettingsPanel
+        appInfo={MAC_APP_INFO}
+        error={null}
+        onCheckUpdates={onCheckUpdates}
+        onClose={vi.fn()}
+        onPreviewAppearance={vi.fn()}
+        onSave={onSave}
+        open
+        saving={false}
+        settings={structuredClone(DEFAULT_SETTINGS)}
+        updatesAvailable
+      />,
+    );
+
+    await user.click(screen.getByRole("checkbox", { name: /自动检查更新/ }));
+    await user.click(screen.getByRole("button", { name: "手动检查更新" }));
+    expect(onCheckUpdates).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "保存设置" }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      updates: { autoCheck: false },
+    }));
+  });
+});

@@ -8,6 +8,7 @@ import type {
   MarkdownDocument,
   RuntimeAppInfo,
   SecretUpdate,
+  UpdateStatus,
   WindowCloseResolution,
 } from "../shared/contracts";
 import { IPC } from "../shared/ipc";
@@ -19,6 +20,7 @@ import { FileService } from "./file-service";
 import { MicrophoneService } from "./microphone-service";
 import { selectModelDirectory } from "./model-directory-picker";
 import { SettingsStore } from "./settings-store";
+import { UpdateService } from "./updates";
 import { assertIdentifier, assertOneOf, assertRecord, assertString } from "./validation";
 import { isTrustedAppUrl, resolveWindowClose } from "./window";
 
@@ -26,6 +28,7 @@ interface DesktopServices {
   appInfo: RuntimeAppInfo;
   files: FileService;
   settings: SettingsStore;
+  updates: UpdateService;
   ai: AiService;
   voice: AsrService;
   microphone: MicrophoneService;
@@ -49,6 +52,29 @@ export function registerIpcHandlers(services: DesktopServices): () => void {
   };
 
   handle(IPC.app.getInfo, () => services.appInfo);
+
+  handle(IPC.updates.getStatus, () => services.updates.getStatus());
+  handle(IPC.updates.check, (_event, request) => {
+    assertRecord(request, "检查更新参数");
+    const source = assertOneOf(request.source, "检查更新来源", ["automatic", "manual"] as const);
+    return services.updates.check(source);
+  });
+  handle(IPC.updates.defer, (_event, request) => {
+    assertRecord(request, "稍后更新参数");
+    return services.updates.defer(assertString(request.version, "更新版本", { min: 1, max: 128, trim: true }));
+  });
+  handle(IPC.updates.ignore, (_event, request) => {
+    assertRecord(request, "忽略更新参数");
+    return services.updates.ignore(assertString(request.version, "更新版本", { min: 1, max: 128, trim: true }));
+  });
+  handle(IPC.updates.openReleasePage, (_event, request) => {
+    assertRecord(request, "打开更新页面参数");
+    return services.updates.openReleasePage(assertString(request.version, "更新版本", { min: 1, max: 128, trim: true }));
+  });
+  const removeUpdateListener = services.updates.onStatus((status: UpdateStatus) => {
+    const window = services.getWindow();
+    if (window && !window.isDestroyed()) window.webContents.send(IPC.updates.statusChanged, status);
+  });
 
   handle(IPC.documents.newDocument, async (event) => {
     const document = await services.files.create();
@@ -86,7 +112,11 @@ export function registerIpcHandlers(services: DesktopServices): () => void {
   handle(IPC.documents.discardRecovery, (_event, request) => services.files.discardRecovery(request));
 
   handle(IPC.settings.get, () => services.settings.get());
-  handle(IPC.settings.update, (_event, request) => services.settings.update(request));
+  handle(IPC.settings.update, async (_event, request) => {
+    const settings = await services.settings.update(request);
+    await services.updates.setAutoCheck(settings.updates?.autoCheck ?? true);
+    return settings;
+  });
   handle(IPC.settings.setApiKey, (_event, provider, update) =>
     services.settings.setApiKey(provider as AiProviderKind, update as SecretUpdate));
   handle(IPC.settings.hasApiKey, (_event, provider) => services.settings.hasApiKey(provider));
@@ -145,6 +175,7 @@ export function registerIpcHandlers(services: DesktopServices): () => void {
   ipcMain.on(IPC.voice.audio, audioHandler);
 
   return () => {
+    removeUpdateListener();
     for (const channel of channels) ipcMain.removeHandler(channel);
     ipcMain.removeListener(IPC.voice.audio, audioHandler);
   };
