@@ -5,6 +5,7 @@ import { AsrService } from "./asr/asr-service";
 import { FileService } from "./file-service";
 import { registerIpcHandlers } from "./ipc";
 import { MicrophoneService } from "./microphone-service";
+import { createRuntimeAppInfo } from "./platform";
 import { SettingsStore } from "./settings-store";
 import { createMainWindow, markApplicationQuitRequested } from "./window";
 
@@ -41,6 +42,12 @@ else {
     aiService = new AiService(settings);
     voiceService = new AsrService(settings);
     removeIpcHandlers = registerIpcHandlers({
+      appInfo: createRuntimeAppInfo({
+        name: app.getName(),
+        version: app.getVersion(),
+        platform: process.platform,
+        architecture: process.arch,
+      }),
       files,
       settings,
       ai: aiService,

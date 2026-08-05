@@ -46,6 +46,9 @@ const revise = (request: Parameters<ScribeDesktopApi["ai"]["revise"]>[0]) =>
 const cancel = (streamId: string) => ipcRenderer.invoke(IPC.ai.cancel, streamId);
 
 const api: ScribeDesktopApi = {
+  app: {
+    getInfo: () => ipcRenderer.invoke(IPC.app.getInfo),
+  },
   documents,
   settings: {
     get: () => ipcRenderer.invoke(IPC.settings.get),

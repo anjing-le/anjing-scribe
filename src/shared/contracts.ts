@@ -112,6 +112,27 @@ export type FocusMode = "sentence" | "paragraph" | "off";
 export type ThemeMode = "system" | "light" | "dark";
 export type AiProviderKind = "openai-compatible" | "anthropic";
 
+export type DesktopPlatform = "macos" | "windows" | "linux" | "unknown";
+export type DesktopArchitecture = "arm64" | "x64" | "ia32" | "unknown";
+
+export interface PlatformCapabilities {
+  platform: DesktopPlatform;
+  architecture: DesktopArchitecture;
+  primaryShortcutModifier: "meta" | "control";
+  primaryShortcutLabel: "⌘" | "Ctrl";
+  windowControls: "traffic-lights" | "native";
+  secureStorageName: string;
+  supportsVoiceInput: boolean;
+  canRequestMicrophonePermission: boolean;
+  updateInstallation: "manual";
+}
+
+export interface RuntimeAppInfo {
+  name: string;
+  version: string;
+  capabilities: PlatformCapabilities;
+}
+
 export interface ProviderConfiguration {
   baseUrl: string;
   model: string;
@@ -237,6 +258,9 @@ export interface VoiceApi {
 }
 
 export interface ScribeDesktopApi {
+  app: {
+    getInfo(): Promise<Result<RuntimeAppInfo>>;
+  };
   documents: DocumentsApi;
   settings: {
     get(): Promise<Result<PublicSettings>>;

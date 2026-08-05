@@ -6,6 +6,7 @@ import type {
   PublicSettings,
   RecentFile,
   RevisionIntent,
+  RuntimeAppInfo,
   UpdateSettingsRequest,
 } from "../../shared/contracts";
 import {
@@ -93,6 +94,7 @@ export function App() {
   const decisionLockRef = useRef(false);
   const dirtyHistoryRef = useRef({ id: documentState.id, dirty: false });
   const [settings, setSettings] = useState<PublicSettings>(DEFAULT_SETTINGS);
+  const [appInfo, setAppInfo] = useState<RuntimeAppInfo | null>(null);
   const [recentFiles, setRecentFiles] = useState<RecentFile[]>([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [revisionOpen, setRevisionOpen] = useState(false);
@@ -110,7 +112,7 @@ export function App() {
   const [conflictPrompt, setConflictPrompt] = useState<ConflictPrompt | null>(null);
   const [decisionBusy, setDecisionBusy] = useState(false);
 
-  const voice = useVoiceInput(editorRef, settings);
+  const voice = useVoiceInput(editorRef, settings, appInfo?.capabilities.supportsVoiceInput);
   const dirty = isDocumentDirty(documentState, savedContent);
   const counts = useMemo(() => countText(documentState.content), [documentState.content]);
   const providerConfig = settings.ai.activeProvider === "anthropic"
@@ -247,6 +249,18 @@ export function App() {
     const api = window.scribe;
     if (!api) return;
     let alive = true;
+    const request = api.app?.getInfo?.();
+    if (!request) return;
+    void request.then((result) => {
+      if (alive && result.ok) setAppInfo(result.value);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    const api = window.scribe;
+    if (!api) return;
+    let alive = true;
     const startupDocument = documentRef.current;
     void Promise.all([
       api.settings.get(),
@@ -343,7 +357,7 @@ export function App() {
     }
 
     if (!api) {
-      setNotice("文件选择仅在静写 macOS 客户端中可用");
+      setNotice("文件选择仅在静写桌面客户端中可用");
       return false;
     }
     const result = await api.documents.open(transition.path ? { path: transition.path } : undefined);
@@ -626,7 +640,8 @@ export function App() {
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
-      if (!event.metaKey) return;
+      const modifier = appInfo?.capabilities.primaryShortcutModifier ?? "meta";
+      if (modifier === "meta" ? !event.metaKey : !event.ctrlKey) return;
       const key = event.key.toLowerCase();
       if (decisionLockRef.current && ["n", "o", "s"].includes(key)) {
         event.preventDefault();
@@ -639,7 +654,7 @@ export function App() {
     }
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, [createDocument, openDocument, openSettings, saveDocument]);
+  }, [appInfo?.capabilities.primaryShortcutModifier, createDocument, openDocument, openSettings, saveDocument]);
 
   useEffect(() => {
     const api = window.scribe;
@@ -744,7 +759,7 @@ export function App() {
   const startRevision = useCallback(async (intent: RevisionIntent) => {
     const api = window.scribe;
     if (!api) {
-      setNotice("模型修订仅在静写 macOS 客户端中可用");
+      setNotice("模型修订仅在静写桌面客户端中可用");
       return;
     }
     const view = editorRef.current?.getView();
@@ -808,7 +823,7 @@ export function App() {
   const toggleFullscreen = useCallback(async () => {
     const result = await window.scribe?.window.toggleFullscreen();
     if (!result) {
-      setNotice("全屏模式仅在静写 macOS 客户端中可用");
+      setNotice("全屏模式仅在静写桌面客户端中可用");
       return;
     }
     if (!result.ok) setNotice(result.error.message);
@@ -892,6 +907,7 @@ export function App() {
       </main>
 
       <SettingsPanel
+        appInfo={appInfo}
         error={settingsError}
         onClose={closeSettings}
         onPreviewAppearance={setAppearancePreview}

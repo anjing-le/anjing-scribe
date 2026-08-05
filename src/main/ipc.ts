@@ -6,6 +6,7 @@ import type {
   AiStreamEvent,
   DocumentChangeEvent,
   MarkdownDocument,
+  RuntimeAppInfo,
   SecretUpdate,
   WindowCloseResolution,
 } from "../shared/contracts";
@@ -22,6 +23,7 @@ import { assertIdentifier, assertOneOf, assertRecord, assertString } from "./val
 import { isTrustedAppUrl, resolveWindowClose } from "./window";
 
 interface DesktopServices {
+  appInfo: RuntimeAppInfo;
   files: FileService;
   settings: SettingsStore;
   ai: AiService;
@@ -45,6 +47,8 @@ export function registerIpcHandlers(services: DesktopServices): () => void {
       return resultOf(() => Promise.resolve(handler(event, ...args)), fallbackMessage);
     });
   };
+
+  handle(IPC.app.getInfo, () => services.appInfo);
 
   handle(IPC.documents.newDocument, async (event) => {
     const document = await services.files.create();

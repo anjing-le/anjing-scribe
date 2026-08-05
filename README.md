@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  macOS 上本地优先、语音友好的沉浸式 Markdown 写作应用
+  macOS 首发、面向 Windows 演进的本地优先沉浸式 Markdown 写作应用
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
 </p>
 
 > [!NOTE]
-> v0.1.0 是静写的首个源码发布版本。当前不提供签名或公证后的安装包；你可以在自己的 Mac 上直接运行或打包。
+> v0.1.0 是静写的首个源码发布版本。当前代码尚未实现应用内更新，也不提供签名或公证后的安装包；你可以在自己的 Mac 上直接运行或打包。
 
 ## 静写是什么
 
@@ -56,6 +56,14 @@ npm run package:local
 
 应用生成在 `release/mac*/静写.app`。上述命令不会签名、公证或上传产物；完整步骤见[本地运行与验收指南](./docs/LOCAL_TESTING.md)。
 
+## 平台与发布方向
+
+静写先把 macOS 写作体验做稳，同时从工程边界上为 Windows 留出空间。当前版本只支持 macOS；“Windows 预留”不代表已有 Windows 安装包，也不构成可用性承诺。
+
+未来的公开版本计划通过本仓库的 GitHub Releases 发布。因为项目不具备 macOS 或 Windows 代码签名能力，计划中的应用内更新只负责：检查新版、展示更新要点、让用户决定是否下载、校验下载完整性，并打开安装包供用户手动安装。它不会静默覆盖当前应用，也不会替用户绕过系统安全设置。该能力仍在规划与实现阶段。
+
+版本号以 `package.json` 为唯一来源；正式版本使用与之对应的 `vX.Y.Z` Git Tag。更新与发行的完整决策见 [ADR 0001](./docs/decisions/0001-platform-and-unsigned-updates.md)。
+
 ### 本地语音
 
 推荐使用 `sherpa-onnx-streaming-paraformer-bilingual-zh-en` 中英双语流式模型。在“设置 → 本地语音”中选择模型目录即可，录音不会上传。模型下载、目录结构和麦克风权限说明见[本地运行与验收指南](./docs/LOCAL_TESTING.md#2-准备本地语音模型)。
@@ -76,9 +84,10 @@ npm run package:local
 
 ## Roadmap
 
-1. **0.1 · 落笔** — Markdown、Focus、本地语音与可控修订闭环。
-2. **0.2 · 成稿** — 大纲、版本快照、导出和长文导航。
-3. **以后 · 连接** — 只在不破坏本地所有权和安静体验的前提下考虑跨设备与协作。
+1. **当前基线 · 落笔** — 验证 Markdown、Focus、本地语音与可控修订闭环。
+2. **macOS 首发基础** — 统一版本与发行机制，实现 GitHub Releases 更新感知、下载校验和手动安装引导。
+3. **成稿能力** — 大纲、版本快照、导出和长文导航。
+4. **Windows 与连接** — 在不重写写作核心、不破坏本地所有权的前提下扩展 Windows；之后再考虑跨设备与协作。
 
 ## License
 

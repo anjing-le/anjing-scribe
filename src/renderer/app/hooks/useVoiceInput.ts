@@ -33,12 +33,14 @@ interface AudioCapture {
 export function useVoiceInput(
   editorRef: RefObject<FocusWritingEditorHandle | null>,
   settings: PublicSettings,
+  supportsVoiceInput?: boolean,
 ) {
   const [status, setStatus] = useState<AsrStatus>(IDLE_STATUS);
   const [partial, setPartial] = useState("");
   const [error, setError] = useState<string | null>(null);
   const captureRef = useRef<AudioCapture | null>(null);
   const sessionRef = useRef<string | null>(null);
+  const announcedSessionRef = useRef<string | null>(null);
   const listeningRef = useRef(false);
   const operationRef = useRef(0);
   const stopFlightRef = useRef<Promise<void> | null>(null);
@@ -72,20 +74,24 @@ export function useVoiceInput(
 
   useEffect(() => {
     const api = window.scribe;
-    if (!api) {
-      setStatus({ state: "unavailable", sessionId: null, message: "桌面语音仅在 macOS 应用中可用" });
+    if (!api || supportsVoiceInput !== true) {
+      setStatus({ state: "unavailable", sessionId: null, message: "此桌面版本暂不支持本地语音" });
       return;
     }
 
     const initialOperation = operationRef.current;
-    void api.asr.getStatus().then((result) => {
+    void api.voice.getStatus().then((result) => {
       if (operationRef.current !== initialOperation) return;
-      if (result.ok) setStatus(result.value);
+      if (result.ok) {
+        announcedSessionRef.current = result.value.sessionId;
+        setStatus(result.value);
+      }
       else setStatus({ state: "unavailable", sessionId: null, message: result.error.message });
     });
 
-    return api.asr.onEvent((event) => {
+    return api.voice.onEvent((event) => {
       if (event.type === "status") {
+        announcedSessionRef.current = event.status.sessionId;
         setStatus(event.status);
         listeningRef.current = event.status.state === "listening" || event.status.state === "ready";
         if (event.status.state === "error" || event.status.state === "unavailable") {
@@ -112,7 +118,21 @@ export function useVoiceInput(
         if (listeningRef.current) editorRef.current?.beginVoiceInput();
       }
     });
-  }, [editorRef, releaseFailedSession]);
+  }, [editorRef, releaseFailedSession, supportsVoiceInput]);
+
+  useEffect(() => {
+    if (supportsVoiceInput === true) return;
+    operationRef.current += 1;
+    listeningRef.current = false;
+    const sessionId = sessionRef.current ?? announcedSessionRef.current;
+    sessionRef.current = null;
+    announcedSessionRef.current = null;
+    editorRef.current?.cancelVoiceInput();
+    setPartial("");
+    setStatus({ state: "unavailable", sessionId: null, message: "此桌面版本暂不支持本地语音" });
+    void releaseAudio();
+    if (window.scribe && sessionId) void window.scribe.voice.stop(sessionId);
+  }, [editorRef, releaseAudio, supportsVoiceInput]);
 
   const stop = useCallback((): Promise<void> => {
     const existingStop = stopFlightRef.current;
@@ -127,7 +147,7 @@ export function useVoiceInput(
     const promise = (async () => {
       await releaseAudio();
       if (window.scribe && sessionId) {
-        const result = await window.scribe.asr.stop(sessionId);
+        const result = await window.scribe.voice.stop(sessionId);
         if (!result.ok && operationRef.current === operation) setError(result.error.message);
       }
       // Keep the session active until the worker acknowledges stop. sherpa flushes
@@ -148,8 +168,8 @@ export function useVoiceInput(
   const start = useCallback(async () => {
     const operation = ++operationRef.current;
     const api = window.scribe;
-    if (!api) {
-      setError("本地语音仅在静写 macOS 客户端中可用。");
+    if (!api || supportsVoiceInput !== true) {
+      setError("此桌面版本暂不支持本地语音。");
       return;
     }
 
@@ -167,7 +187,7 @@ export function useVoiceInput(
     setError(null);
     setStatus({ state: "starting", sessionId: null, message: "正在准备本地语音" });
 
-    const currentPermission = await api.microphone.getPermission();
+    const currentPermission = await api.voice.getPermission();
     if (operationRef.current !== operation) return;
     if (!currentPermission.ok) {
       setError(currentPermission.error.message);
@@ -176,7 +196,7 @@ export function useVoiceInput(
     }
     let permission = currentPermission.value;
     if (permission.status !== "granted" && permission.canRequest) {
-      const requested = await api.microphone.requestPermission();
+      const requested = await api.voice.requestPermission();
       if (operationRef.current !== operation) return;
       if (!requested.ok) {
         setError(requested.error.message);
@@ -192,12 +212,12 @@ export function useVoiceInput(
       return;
     }
 
-    const asrResult = await api.asr.start({
+    const asrResult = await api.voice.start({
       modelDirectory: settings.voice.modelDirectory || undefined,
       sampleRate: settings.voice.sampleRate,
     });
     if (operationRef.current !== operation) {
-      if (asrResult.ok) await api.asr.stop(asrResult.value.sessionId);
+      if (asrResult.ok) await api.voice.stop(asrResult.value.sessionId);
       return;
     }
     if (!asrResult.ok) {
@@ -208,6 +228,7 @@ export function useVoiceInput(
 
     const { sessionId, sampleRate } = asrResult.value;
     sessionRef.current = sessionId;
+    announcedSessionRef.current = sessionId;
     listeningRef.current = true;
     editorRef.current?.focus();
     editorRef.current?.beginVoiceInput();
@@ -226,7 +247,7 @@ export function useVoiceInput(
       });
       if (operationRef.current !== operation || sessionRef.current !== sessionId) {
         stream.getTracks().forEach((track) => track.stop());
-        await api.asr.stop(sessionId);
+        await api.voice.stop(sessionId);
         return;
       }
       context = new AudioContext({ latencyHint: "interactive" });
@@ -237,7 +258,7 @@ export function useVoiceInput(
 
       const forwardAudio = (input: Float32Array) => {
         if (!listeningRef.current || sessionRef.current !== sessionId) return;
-        api.asr.pushAudio(sessionId, resample(input, audioContext.sampleRate, sampleRate));
+        api.voice.pushAudio(sessionId, resample(input, audioContext.sampleRate, sampleRate));
       };
 
       let processor: AudioWorkletNode | ScriptProcessorNode;
@@ -253,7 +274,7 @@ export function useVoiceInput(
         if (operationRef.current !== operation || sessionRef.current !== sessionId) {
           stream.getTracks().forEach((track) => track.stop());
           await audioContext.close().catch(() => undefined);
-          await api.asr.stop(sessionId);
+          await api.voice.stop(sessionId);
           return;
         }
         worklet = new AudioWorkletNode(audioContext, "scribe-asr-capture", {
@@ -289,7 +310,7 @@ export function useVoiceInput(
     } catch (captureError) {
       stream?.getTracks().forEach((track) => track.stop());
       await context?.close().catch(() => undefined);
-      await api.asr.stop(sessionId);
+      await api.voice.stop(sessionId);
       if (sessionRef.current === sessionId) sessionRef.current = null;
       if (operationRef.current !== operation) return;
       listeningRef.current = false;
@@ -298,14 +319,14 @@ export function useVoiceInput(
       setError(message);
       setStatus({ state: "error", sessionId: null, message });
     }
-  }, [editorRef, releaseAudio, settings.voice.modelDirectory, settings.voice.sampleRate]);
+  }, [editorRef, releaseAudio, settings.voice.modelDirectory, settings.voice.sampleRate, supportsVoiceInput]);
 
   useEffect(() => () => {
     operationRef.current += 1;
     listeningRef.current = false;
     void releaseAudio();
     const sessionId = sessionRef.current;
-    if (window.scribe && sessionId) void window.scribe.asr.stop(sessionId);
+    if (window.scribe && sessionId) void window.scribe.voice.stop(sessionId);
   }, [releaseAudio]);
 
   return {

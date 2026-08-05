@@ -87,16 +87,164 @@ describe("useVoiceInput", () => {
     vi.unstubAllGlobals();
   });
 
-  it("releases the microphone and cancels the ghost text after a runtime error", async () => {
+  it("fails closed while capability is pending and when it resolves unsupported", async () => {
     const api = {
-      microphone: {
+      voice: {
+        getPermission: vi.fn(),
+        requestPermission: vi.fn(),
+        getStatus: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+        onEvent: vi.fn(),
+      },
+    } as unknown as ScribeDesktopApi;
+    window.scribe = api;
+    const editor = { cancelVoiceInput: vi.fn() } as unknown as FocusWritingEditorHandle;
+    const editorRef = { current: editor } as RefObject<FocusWritingEditorHandle>;
+    const hook = renderHook(
+      ({ supported }: { supported?: boolean }) => useVoiceInput(editorRef, SETTINGS, supported),
+      { initialProps: { supported: undefined as boolean | undefined } },
+    );
+
+    await act(async () => hook.result.current.start());
+    expect(hook.result.current.status.state).toBe("unavailable");
+    expect(api.voice.getStatus).not.toHaveBeenCalled();
+    expect(api.voice.getPermission).not.toHaveBeenCalled();
+    expect(api.voice.requestPermission).not.toHaveBeenCalled();
+    expect(api.voice.start).not.toHaveBeenCalled();
+
+    hook.rerender({ supported: false });
+    await act(async () => hook.result.current.start());
+    expect(api.voice.getPermission).not.toHaveBeenCalled();
+    expect(api.voice.start).not.toHaveBeenCalled();
+    hook.unmount();
+  });
+
+  it("stops a session returned after capability is revoked during pending start", async () => {
+    let resolveStart!: (result: {
+      ok: true;
+      value: { sessionId: string; sampleRate: number };
+    }) => void;
+    const pendingStart = new Promise<{
+      ok: true;
+      value: { sessionId: string; sampleRate: number };
+    }>((resolve) => {
+      resolveStart = resolve;
+    });
+    const api = {
+      voice: {
         getPermission: vi.fn().mockResolvedValue({
           ok: true,
           value: { status: "granted", canRequest: false },
         }),
         requestPermission: vi.fn(),
+        getStatus: vi.fn().mockResolvedValue({
+          ok: true,
+          value: { state: "idle", sessionId: null },
+        }),
+        start: vi.fn().mockReturnValue(pendingStart),
+        pushAudio: vi.fn(),
+        stop: vi.fn().mockResolvedValue({ ok: true, value: undefined }),
+        onEvent: vi.fn(() => vi.fn()),
       },
-      asr: {
+    } as unknown as ScribeDesktopApi;
+    window.scribe = api;
+    const editor = {
+      focus: vi.fn(),
+      beginVoiceInput: vi.fn(),
+      updateVoicePartial: vi.fn(),
+      cancelVoiceInput: vi.fn(),
+    } as unknown as FocusWritingEditorHandle;
+    const editorRef = { current: editor } as RefObject<FocusWritingEditorHandle>;
+    const hook = renderHook(
+      ({ supported }: { supported: boolean }) => useVoiceInput(editorRef, SETTINGS, supported),
+      { initialProps: { supported: true } },
+    );
+
+    let start!: Promise<void>;
+    act(() => {
+      start = hook.result.current.start();
+    });
+    await waitFor(() => expect(api.voice.start).toHaveBeenCalledOnce());
+    hook.rerender({ supported: false });
+
+    await act(async () => {
+      resolveStart({
+        ok: true,
+        value: { sessionId: "late-session", sampleRate: 16_000 },
+      });
+      await start;
+    });
+
+    expect(api.voice.stop).toHaveBeenCalledWith("late-session");
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    expect(stopTrack).not.toHaveBeenCalled();
+    expect(editor.beginVoiceInput).not.toHaveBeenCalled();
+    expect(editor.updateVoicePartial).not.toHaveBeenCalled();
+    expect(hook.result.current.partial).toBe("");
+    expect(hook.result.current.status.state).toBe("unavailable");
+    hook.unmount();
+  });
+
+  it("stops an active session and clears capture and ghost text when capability is revoked", async () => {
+    const api = {
+      voice: {
+        getPermission: vi.fn().mockResolvedValue({
+          ok: true,
+          value: { status: "granted", canRequest: false },
+        }),
+        requestPermission: vi.fn(),
+        getStatus: vi.fn().mockResolvedValue({
+          ok: true,
+          value: { state: "idle", sessionId: null },
+        }),
+        start: vi.fn().mockResolvedValue({
+          ok: true,
+          value: { sessionId: "active-session", sampleRate: 16_000 },
+        }),
+        pushAudio: vi.fn(),
+        stop: vi.fn().mockResolvedValue({ ok: true, value: undefined }),
+        onEvent: vi.fn((nextListener: (event: AsrEvent) => void) => {
+          listener = nextListener;
+          return vi.fn();
+        }),
+      },
+    } as unknown as ScribeDesktopApi;
+    window.scribe = api;
+    const editor = {
+      focus: vi.fn(),
+      beginVoiceInput: vi.fn(),
+      updateVoicePartial: vi.fn(),
+      cancelVoiceInput: vi.fn(),
+    } as unknown as FocusWritingEditorHandle;
+    const editorRef = { current: editor } as RefObject<FocusWritingEditorHandle>;
+    const hook = renderHook(
+      ({ supported }: { supported: boolean }) => useVoiceInput(editorRef, SETTINGS, supported),
+      { initialProps: { supported: true } },
+    );
+
+    await act(async () => hook.result.current.start());
+    act(() => listener?.({ type: "partial", sessionId: "active-session", text: "尚未落稿" }));
+    expect(hook.result.current.partial).toBe("尚未落稿");
+
+    hook.rerender({ supported: false });
+    await waitFor(() => expect(api.voice.stop).toHaveBeenCalledWith("active-session"));
+    await waitFor(() => expect(stopTrack).toHaveBeenCalledTimes(1));
+    expect(closeContext).toHaveBeenCalledTimes(1);
+    expect(editor.cancelVoiceInput).toHaveBeenCalled();
+    expect(hook.result.current.partial).toBe("");
+    expect(hook.result.current.status.state).toBe("unavailable");
+    hook.unmount();
+  });
+
+  it("releases the microphone and cancels the ghost text after a runtime error", async () => {
+    const api = {
+      voice: {
+        getPermission: vi.fn().mockResolvedValue({
+          ok: true,
+          value: { status: "granted", canRequest: false },
+        }),
+        requestPermission: vi.fn(),
         getStatus: vi.fn().mockResolvedValue({
           ok: true,
           value: { state: "idle", sessionId: null },
@@ -121,7 +269,7 @@ describe("useVoiceInput", () => {
       cancelVoiceInput: vi.fn(),
     } as unknown as FocusWritingEditorHandle;
     const editorRef = { current: editor } as RefObject<FocusWritingEditorHandle>;
-    const hook = renderHook(() => useVoiceInput(editorRef, SETTINGS));
+    const hook = renderHook(() => useVoiceInput(editorRef, SETTINGS, true));
 
     await act(async () => hook.result.current.start());
     expect(hook.result.current.status.state).toBe("listening");
@@ -146,14 +294,12 @@ describe("useVoiceInput", () => {
       resolveStop = resolve;
     });
     const api = {
-      microphone: {
+      voice: {
         getPermission: vi.fn().mockResolvedValue({
           ok: true,
           value: { status: "granted", canRequest: false },
         }),
         requestPermission: vi.fn(),
-      },
-      asr: {
         getStatus: vi.fn().mockResolvedValue({
           ok: true,
           value: { state: "idle", sessionId: null },
@@ -183,7 +329,7 @@ describe("useVoiceInput", () => {
       cancelVoiceInput: vi.fn(),
     } as unknown as FocusWritingEditorHandle;
     const editorRef = { current: editor } as RefObject<FocusWritingEditorHandle>;
-    const hook = renderHook(() => useVoiceInput(editorRef, SETTINGS));
+    const hook = renderHook(() => useVoiceInput(editorRef, SETTINGS, true));
     await act(async () => hook.result.current.start());
 
     let firstStop!: Promise<void>;
@@ -195,16 +341,16 @@ describe("useVoiceInput", () => {
       restart = hook.result.current.start();
     });
 
-    await waitFor(() => expect(api.asr.stop).toHaveBeenCalledTimes(1));
-    expect(api.asr.start).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(api.voice.stop).toHaveBeenCalledTimes(1));
+    expect(api.voice.start).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       resolveStop({ ok: true, value: undefined });
       await Promise.all([firstStop, duplicateStop, restart]);
     });
 
-    expect(api.asr.stop).toHaveBeenCalledTimes(1);
-    expect(api.asr.start).toHaveBeenCalledTimes(2);
+    expect(api.voice.stop).toHaveBeenCalledTimes(1);
+    expect(api.voice.start).toHaveBeenCalledTimes(2);
     expect(hook.result.current.status).toEqual({
       state: "listening",
       sessionId: "second-session",
@@ -224,14 +370,12 @@ describe("useVoiceInput", () => {
       resolveStart = resolve;
     });
     const api = {
-      microphone: {
+      voice: {
         getPermission: vi.fn().mockResolvedValue({
           ok: true,
           value: { status: "granted", canRequest: false },
         }),
         requestPermission: vi.fn(),
-      },
-      asr: {
         getStatus: vi.fn().mockResolvedValue({
           ok: true,
           value: { state: "idle", sessionId: null },
@@ -253,13 +397,13 @@ describe("useVoiceInput", () => {
       cancelVoiceInput: vi.fn(),
     } as unknown as FocusWritingEditorHandle;
     const editorRef = { current: editor } as RefObject<FocusWritingEditorHandle>;
-    const hook = renderHook(() => useVoiceInput(editorRef, SETTINGS));
+    const hook = renderHook(() => useVoiceInput(editorRef, SETTINGS, true));
 
     let start!: Promise<void>;
     act(() => {
       start = hook.result.current.start();
     });
-    await waitFor(() => expect(api.asr.start).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(api.voice.start).toHaveBeenCalledTimes(1));
     act(() => listener?.({
       type: "status",
       status: { state: "starting", sessionId: "loading-session" },
@@ -269,8 +413,8 @@ describe("useVoiceInput", () => {
     act(() => {
       stop = hook.result.current.toggle();
     });
-    await waitFor(() => expect(api.asr.stop).toHaveBeenCalledWith("loading-session"));
-    expect(api.asr.start).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(api.voice.stop).toHaveBeenCalledWith("loading-session"));
+    expect(api.voice.start).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       resolveStart({

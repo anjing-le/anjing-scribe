@@ -3,11 +3,13 @@ import type { FormEvent } from "react";
 import type {
   AiProviderKind,
   PublicSettings,
+  RuntimeAppInfo,
   UpdateSettingsRequest,
 } from "../../../shared/contracts";
 import { Icon } from "./Icon";
 
 interface SettingsPanelProps {
+  appInfo?: RuntimeAppInfo | null;
   open: boolean;
   settings: PublicSettings;
   saving: boolean;
@@ -31,6 +33,7 @@ const themeOptions = [
 ];
 
 export function SettingsPanel({
+  appInfo = null,
   open,
   settings,
   saving,
@@ -57,12 +60,16 @@ export function SettingsPanel({
   const provider = draft.ai.activeProvider;
   const providerConfig = provider === "anthropic" ? draft.ai.anthropic : draft.ai.openaiCompatible;
   const providerLabel = provider === "anthropic" ? "Anthropic" : "OpenAI-compatible";
+  const secureStorageName = appInfo?.capabilities.secureStorageName ?? "系统安全存储";
+  const deviceLabel = appInfo?.capabilities.platform === "macos" ? "这台 Mac" : "这台设备";
+  const voiceCapabilityKnown = appInfo !== null;
+  const voiceSupported = appInfo?.capabilities.supportsVoiceInput === true;
 
   const providerHint = useMemo(() => {
-    if (apiKey) return "将安全保存到 macOS Keychain";
+    if (apiKey) return `将安全保存到${secureStorageName}`;
     if (clearApiKey) return "保存后删除已有密钥";
-    return providerConfig.apiKeyConfigured ? "已在 macOS Keychain 中保存" : "尚未配置，仅在需要修订时使用";
-  }, [apiKey, clearApiKey, providerConfig.apiKeyConfigured]);
+    return providerConfig.apiKeyConfigured ? `已在${secureStorageName}中保存` : "尚未配置，仅在需要修订时使用";
+  }, [apiKey, clearApiKey, providerConfig.apiKeyConfigured, secureStorageName]);
 
   function setProvider(nextProvider: AiProviderKind) {
     setDraft((current) => ({
@@ -101,9 +108,13 @@ export function SettingsPanel({
 
   async function chooseModelDirectory() {
     setModelDirectoryError(null);
+    if (!voiceSupported) {
+      setModelDirectoryError("当前版本不支持本地语音");
+      return;
+    }
     const desktopApi = window.scribe;
     if (!desktopApi) {
-      setModelDirectoryError("目录选择仅在 macOS 客户端中可用");
+      setModelDirectoryError("目录选择仅在桌面客户端中可用");
       return;
     }
 
@@ -332,7 +343,11 @@ export function SettingsPanel({
             <section className="setting-section">
               <div className="setting-section__heading">
                 <h3>本地语音</h3>
-                <p>识别在这台 Mac 上完成，录音不会上传。</p>
+                <p>{voiceSupported
+                  ? `识别在${deviceLabel}上完成，录音不会上传。`
+                  : voiceCapabilityKnown
+                    ? "当前版本不支持本地语音。"
+                    : "正在确认本地语音能力…"}</p>
               </div>
               <div className="text-field">
                 <label htmlFor="voice-model-directory">模型目录</label>
@@ -350,7 +365,7 @@ export function SettingsPanel({
                   <button
                     aria-busy={selectingModelDirectory}
                     className="directory-field__button"
-                    disabled={selectingModelDirectory || saving}
+                    disabled={!voiceSupported || selectingModelDirectory || saving}
                     onClick={chooseModelDirectory}
                     type="button"
                   >
@@ -368,6 +383,7 @@ export function SettingsPanel({
           </fieldset>
 
           <div className="drawer-footer">
+            {appInfo && <span aria-label="应用版本">{appInfo.name} {appInfo.version}</span>}
             {error && <p className="form-error" role="alert">{error}</p>}
             <button className="button button--quiet" disabled={saving} type="button" onClick={dismiss}>取消</button>
             <button className="button button--primary" disabled={saving} type="submit">{saving ? "正在保存…" : "保存设置"}</button>

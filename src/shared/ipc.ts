@@ -1,4 +1,7 @@
 export const IPC = {
+  app: {
+    getInfo: "app:get-info",
+  },
   documents: {
     newDocument: "documents:new",
     open: "documents:open",

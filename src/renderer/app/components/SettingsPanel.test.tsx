@@ -2,9 +2,25 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { ScribeDesktopApi } from "../../../shared/contracts";
+import type { RuntimeAppInfo, ScribeDesktopApi } from "../../../shared/contracts";
 import { DEFAULT_SETTINGS } from "../defaults";
 import { SettingsPanel } from "./SettingsPanel";
+
+const MAC_APP_INFO = {
+  name: "静写",
+  version: "0.1.0",
+  capabilities: {
+    platform: "macos",
+    architecture: "arm64",
+    primaryShortcutModifier: "meta",
+    primaryShortcutLabel: "⌘",
+    windowControls: "traffic-lights",
+    secureStorageName: "macOS Keychain",
+    supportsVoiceInput: true,
+    canRequestMicrophonePermission: true,
+    updateInstallation: "manual",
+  },
+} satisfies RuntimeAppInfo;
 
 function installDesktopApi(selectModelDirectory: ReturnType<typeof vi.fn>) {
   Object.defineProperty(window, "scribe", {
@@ -27,6 +43,7 @@ describe("SettingsPanel appearance preview", () => {
 
     render(
       <SettingsPanel
+        appInfo={MAC_APP_INFO}
         error={null}
         onClose={vi.fn()}
         onPreviewAppearance={onPreviewAppearance}
@@ -79,6 +96,7 @@ describe("SettingsPanel appearance preview", () => {
 
     render(
       <SettingsPanel
+        appInfo={MAC_APP_INFO}
         error={null}
         onClose={onClose}
         onPreviewAppearance={onPreviewAppearance}
@@ -111,6 +129,42 @@ describe("SettingsPanel appearance preview", () => {
 });
 
 describe("SettingsPanel model directory picker", () => {
+  it("explains and disables model selection when this version does not support voice", async () => {
+    const selectModelDirectory = vi.fn();
+    installDesktopApi(selectModelDirectory);
+    const unsupportedInfo: RuntimeAppInfo = {
+      ...MAC_APP_INFO,
+      capabilities: {
+        ...MAC_APP_INFO.capabilities,
+        platform: "windows",
+        architecture: "x64",
+        primaryShortcutModifier: "control",
+        primaryShortcutLabel: "Ctrl",
+        windowControls: "native",
+        secureStorageName: "系统安全存储",
+        supportsVoiceInput: false,
+        canRequestMicrophonePermission: false,
+      },
+    };
+
+    render(
+      <SettingsPanel
+        appInfo={unsupportedInfo}
+        error={null}
+        onClose={vi.fn()}
+        onPreviewAppearance={vi.fn()}
+        onSave={vi.fn().mockResolvedValue(false)}
+        open
+        saving={false}
+        settings={structuredClone(DEFAULT_SETTINGS)}
+      />,
+    );
+
+    expect(screen.getByText("当前版本不支持本地语音。")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "选择…" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(selectModelDirectory).not.toHaveBeenCalled();
+  });
+
   it("writes a selected native directory into the settings draft", async () => {
     const selectedPath = "/Users/writer/models/paraformer";
     const selectModelDirectory = vi.fn().mockResolvedValue({ ok: true, value: selectedPath });
@@ -120,6 +174,7 @@ describe("SettingsPanel model directory picker", () => {
 
     render(
       <SettingsPanel
+        appInfo={MAC_APP_INFO}
         error={null}
         onClose={vi.fn()}
         onPreviewAppearance={vi.fn()}
@@ -150,6 +205,7 @@ describe("SettingsPanel model directory picker", () => {
 
     render(
       <SettingsPanel
+        appInfo={MAC_APP_INFO}
         error={null}
         onClose={vi.fn()}
         onPreviewAppearance={vi.fn()}

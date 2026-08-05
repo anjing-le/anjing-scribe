@@ -122,6 +122,26 @@ function createDesktopApi(
     .mockResolvedValueOnce({ ok: true, value: NEW_DOCUMENT })
     .mockResolvedValueOnce({ ok: true, value: SECOND_NEW_DOCUMENT });
   const api = {
+    app: {
+      getInfo: vi.fn().mockResolvedValue({
+        ok: true,
+        value: {
+          name: "静写",
+          version: "0.1.0",
+          capabilities: {
+            platform: "macos",
+            architecture: "arm64",
+            primaryShortcutModifier: "meta",
+            primaryShortcutLabel: "⌘",
+            windowControls: "traffic-lights",
+            secureStorageName: "macOS Keychain",
+            supportsVoiceInput: true,
+            canRequestMicrophonePermission: true,
+            updateInstallation: "manual",
+          },
+        },
+      }),
+    },
     ai: {
       cancel: vi.fn().mockResolvedValue({ ok: true, value: undefined }),
       onEvent: vi.fn(() => vi.fn()),
@@ -192,6 +212,37 @@ describe("App save binding across document transitions", () => {
   afterEach(() => {
     cleanup();
     window.scribe = undefined;
+  });
+
+  it("uses the runtime primary shortcut capability", async () => {
+    const pendingSave = Promise.resolve<Result<SaveDocumentResult>>({
+      ok: false,
+      error: { code: "CANCELLED", message: "cancelled", retryable: false },
+    });
+    const { api } = createDesktopApi(pendingSave);
+    api.app.getInfo = vi.fn().mockResolvedValue({
+      ok: true,
+      value: {
+        name: "静写",
+        version: "0.1.0",
+        capabilities: {
+          platform: "windows",
+          architecture: "x64",
+          primaryShortcutModifier: "control",
+          primaryShortcutLabel: "Ctrl",
+          windowControls: "native",
+          secureStorageName: "系统安全存储",
+          supportsVoiceInput: false,
+          canRequestMicrophonePermission: false,
+          updateInstallation: "manual",
+        },
+      },
+    });
+    const editor = await renderApp(api);
+    await waitFor(() => expect(api.app.getInfo).toHaveBeenCalledOnce());
+    fireEvent.change(editor, { target: { value: "Windows shortcut" } });
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    await waitFor(() => expect(api.documents.save).toHaveBeenCalledOnce());
   });
 
   it("does not let a late successful save replace the new document baseline", async () => {
