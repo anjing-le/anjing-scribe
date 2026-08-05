@@ -104,11 +104,14 @@ export function parseReleaseManifest(value: unknown, release: StableRelease): Re
     throw manifestError(error);
   }
   try {
+    const exactKeys = ["schemaVersion", "version", "releaseUrl", "artifacts"];
+    const actualKeys = Object.keys(input).sort();
+    if (actualKeys.length !== exactKeys.length || actualKeys.some((key, index) => key !== [...exactKeys].sort()[index])) {
+      throw new Error("unknown or missing manifest fields");
+    }
     if (input.schemaVersion !== 1) throw new Error("schemaVersion");
     const version = string(input.version, "清单版本", 128);
     if (!valid(version) || version !== release.version) throw new Error("version");
-    const publishedAt = string(input.publishedAt, "清单发布日期", 64);
-    if (publishedAt !== release.publishedAt) throw new Error("publishedAt");
     const releaseUrl = string(input.releaseUrl, "清单 Release URL", 2048);
     if (releaseUrl !== release.releaseUrl) throw new Error("releaseUrl");
     if (!Array.isArray(input.artifacts) || input.artifacts.length === 0 || input.artifacts.length > 20) {
@@ -119,7 +122,7 @@ export function parseReleaseManifest(value: unknown, release: StableRelease): Re
     if (new Set(keys).size !== keys.length || new Set(artifacts.map((artifact) => artifact.name)).size !== artifacts.length) {
       throw new Error("duplicate artifacts");
     }
-    return { schemaVersion: 1, version, publishedAt, releaseUrl, artifacts };
+    return { schemaVersion: 1, version, releaseUrl, artifacts };
   } catch (error) {
     throw manifestError(error);
   }

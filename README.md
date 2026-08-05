@@ -62,7 +62,7 @@ npm run package:local
 
 未来的公开版本计划通过本仓库的 GitHub Releases 发布。当前应用可以检查公开稳定版、展示更新要点，让用户稍后处理或忽略当前版本，并安全下载当前 Mac 架构的 DMG。文件大小与 SHA-256 校验通过后，应用只负责打开安装包并说明手动替换步骤。项目不具备代码签名能力，因此不会静默覆盖当前应用，也不会替用户绕过系统安全设置。仓库公开和首个合规 Release 完成前，真实匿名更新源仍不可用。
 
-版本号以 `package.json` 为唯一来源；正式版本使用与之对应的 `vX.Y.Z` Git Tag。更新与发行的完整决策见 [ADR 0001](./docs/decisions/0001-platform-and-unsigned-updates.md)。
+版本号以 `package.json` 为唯一来源；正式版本使用与之对应的 `vX.Y.Z` Git Tag。流水线只创建双架构未签名 Draft Release，稳定版必须人工验收与发布。步骤见[发行指南](./docs/RELEASING.md)，完整决策见 [ADR 0001](./docs/decisions/0001-platform-and-unsigned-updates.md)。
 
 ### 本地语音
 

@@ -15,6 +15,8 @@ asarUnpack:
 mac:
   icon: assets/app-icon.icns
   category: public.app-category.productivity
+  identity: null
+  artifactName: anjing-scribe-${version}-macos-${arch}.${ext}
   hardenedRuntime: true
   gatekeeperAssess: false
   target:

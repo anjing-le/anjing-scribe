@@ -158,9 +158,9 @@ npm run verify:native
 
 首次打包需要处理 Electron 和本地 ASR 原生依赖。后续构建会使用本机缓存；`package:local` 只生成当前架构，不会同时制作 Intel 与 Apple Silicon 两套应用。
 
-## 7. 计划中的更新与发行验收
+## 7. 更新与发行验收
 
-本节描述目标状态，不代表当前基线已经实现。实现更新功能后，发布候选版本至少需要验证：
+当前基线已实现客户端更新闭环和 Draft Release 流水线。每个发布候选版本仍需按以下清单人工验证；创建 tag、双架构构建、资产门禁与回滚步骤见[发行指南](./RELEASING.md)：
 
 - [ ] 运行时版本来自 `package.json` 构建出的应用版本，且与 `vX.Y.Z` Tag、Release 和安装包名称一致。
 - [ ] 应用只消费公开、稳定且比当前版本新的 GitHub Release；draft、prerelease 和旧版本不会触发提示。

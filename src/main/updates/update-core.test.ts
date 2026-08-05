@@ -31,7 +31,6 @@ function manifest(overrides: Record<string, unknown> = {}): Record<string, unkno
   return {
     schemaVersion: 1,
     version: "0.2.0",
-    publishedAt: "2026-08-05T12:00:00Z",
     releaseUrl,
     artifacts: [{ platform: "darwin", arch: "arm64", name: dmgName, size: 42, sha256: sha, downloadUrl: dmgUrl }],
     ...overrides,
@@ -69,9 +68,17 @@ describe("release parser", () => {
     ["tag URL mismatch", { releaseUrl: "https://github.com/anjing-le/anjing-scribe/releases/tag/v0.2.1" }],
     ["asset mismatch", { artifacts: [{ platform: "darwin", arch: "arm64", name: dmgName, size: 43, sha256: sha, downloadUrl: dmgUrl }] }],
     ["malformed hash", { artifacts: [{ platform: "darwin", arch: "arm64", name: dmgName, size: 42, sha256: "bad", downloadUrl: dmgUrl }] }],
+    ["obsolete publishedAt field", { publishedAt: "2026-08-05T12:00:00Z" }],
   ])("rejects manifests with %s", (_label, overrides) => {
     const release = parseStableRelease(githubRelease());
     expect(() => parseReleaseManifest(manifest(overrides), release)).toThrowError(expect.objectContaining({ code: "MANIFEST_INVALID" }));
+  });
+
+  it("uses GitHub published_at independently from the draft-first manifest", () => {
+    const release = parseStableRelease(githubRelease({ published_at: "2026-09-01T08:00:00Z" }));
+    const parsedManifest = parseReleaseManifest(manifest(), release);
+    expect(parsedManifest).not.toHaveProperty("publishedAt");
+    expect(release.publishedAt).toBe("2026-09-01T08:00:00Z");
   });
 
   it("rejects an unknown architecture", () => {

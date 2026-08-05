@@ -15,5 +15,6 @@
 | TD-009 | 未签名 macOS 无法可靠原地自动安装 | External Constraint | OTA 审计及 Electron 官方限制 | 无 | 安装体验较弱，不能承诺静默 OTA | 用户自主下载和手动替换 | 使用检查、说明、下载、SHA-256 校验和手动安装适配器 | 若未来获得签名能力，独立验收后替换安装适配器 | Compatibility Isolated |
 | TD-010 | SHA-256 不能独立证明发布者身份 | External Constraint | OTA 审计 | 是否采用独立 manifest 签名尚未决定 | 仓库发布权限失陷时包与哈希可同时被替换 | 首版只承诺文件一致性 | 文案禁止声称“开发者身份已验证” | 引入离线密钥签名的 manifest 并完成轮换/恢复设计 | Repayment Planned |
 | TD-011 | 路径身份检查到 path syscall 仍有同 UID 极窄竞态 | External Constraint | Stage 3 下载审计 | Node/Electron 当前无直接 dirfd/openat 或非路径式 `shell.openPath` | 同 UID 恶意进程可尝试精确竞速替换目录项；同 UID 本已能访问用户文件 | 私有 `0700` 目录、随机 part 名、逐操作目录身份校验、`O_NOFOLLOW` 与 dev/inode 绑定 | 获得安全 dirfd 系统调用封装或非路径式打开 API，并通过目录交换测试 | Compatibility Isolated |
+| TD-012 | GitHub 双架构与 Draft Release 尚未真实演练 | External Constraint | Stage 4 CI 验证 | 真实 runner 配额、未签名 DMG 与原生 ASR 打包结果尚无证据 | 静态正确不代表公开发行链可用 | 工作流保持 Draft-only，正式发布前人工门禁 | 两架构 runner、DMG、artifact 聚合、manifest 和 Draft 创建演练全部通过 | Needs Investigation |
 
 状态值沿用项目治理约定：Needs Investigation、Awaiting Historical Context、Confirmed to Preserve、Compatibility Isolated、Repayment Planned、Repayment In Progress、Repaid、No Longer Applicable。

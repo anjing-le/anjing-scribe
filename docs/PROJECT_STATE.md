@@ -35,8 +35,8 @@
 | OTA 与发行审计 | 不适用 | 已完成 | 未开始 | 已完成 | `docs/audits/update-distribution-audit.md` | 建立更新领域和发行契约 |
 | 平台能力与版本基线 | 已完成 | 自动验证完成 | 未开始 | 已集成 | `docs/audits/stage1-platform-validation.md` | 阶段 2 已消费稳定契约 |
 | 更新检查闭环 | 已完成 | 自动验证完成 | 未开始 | 已集成 | `docs/audits/stage2-update-integration-validation.md` | 阶段 3 已接入下载器 |
-| 下载与手动安装 | 已完成 | 自动验证完成 | 未开始 | 完成，等待里程碑提交 | `docs/audits/stage3-download-validation.md` | 阶段 4 生成真实产物 |
-| CI 与 Release Draft | 未开始 | 未开始 | 未开始 | 未开始 | — | 阶段 4 |
+| 下载与手动安装 | 已完成 | 自动验证完成 | 未开始 | 已集成 | `docs/audits/stage3-download-validation.md` | 阶段 4 已建立产物契约 |
+| CI 与 Release Draft | 已完成 | 静态与工具验证完成 | 未开始 | 完成，等待里程碑提交 | `docs/audits/stage4-ci-validation.md` | 阶段 5 真实 runner 演练 |
 
 ## 阶段 0 结论
 
@@ -62,10 +62,16 @@
 
 安全审计发现并关闭了外部目录误删 P0、父目录长窗口交换、符号链接跟随和短写 P1。UI 提供进度、取消、校验、失败重试和未签名 DMG 手动安装说明，不提供 `xattr`、终端绕过或静默覆盖。最终完整检查通过 24 个测试文件、173 项测试，P0=0、P1=0；保留同 UID 在身份检查与路径 syscall 之间精确竞速的 P2，当前 Node/Electron 路径式系统 API 无法完全消除。
 
+## 阶段 4 结论
+
+已建立 PR/push 只读 CI，以及只由稳定 Tag 或人工触发的 macOS Draft Release 流水线。Apple Silicon 与 Intel 分别使用 `macos-15` / `macos-15-intel` 原生 runner，核对机器、Node 和 sherpa 架构后执行完整检查与显式无签名 DMG 构建。发行工具要求恰好两个固定名称 DMG，流式计算 SHA-256，生成两份 checksum 和严格四字段 manifest，并在聚合与 Draft 创建前独立复验。
+
+供应链审计推动整条流水线绑定 prepare 阶段确认的不可变 commit SHA，Draft 创建前再次递归解引用远端 Tag；所有官方 Actions 均固定完整 commit SHA。只有最终 Draft job 拥有 `contents: write`，且 Token 仅进入最终 shell step。Draft-first manifest 已移除无法预知的 `publishedAt`，UI 日期只取人工发布后 GitHub API 的 `published_at`。本地完整检查通过 25 个测试文件、187 项测试，P0/P1/P2 均为 0；真实双架构 runner、DMG、artifact 和 Draft Release 尚未演练。
+
 ## 当前发布状态
 
-- Commit：阶段 0、1、2 已提交；阶段 3 待提交
-- Push：阶段 0、1、2 已推送；阶段 3 随里程碑提交推送
+- Commit：阶段 0、1、2、3 已提交；阶段 4 待提交
+- Push：阶段 0、1、2、3 已推送；阶段 4 随里程碑提交推送
 - Packaging：未授权、未执行
 - Release：未授权、未执行
 - 仓库公开：已确认方向，尚未执行
@@ -73,4 +79,4 @@
 
 ## 下一步
 
-进入阶段 4：建立 macOS arm64/x64 CI 构建、固定资产名、checksum、manifest、Release Draft 与人工发布门禁。
+进入阶段 5：先观察分支 CI，再规划不创建正式 Release 的双架构 workflow 演练；同时完成应用 GUI、恢复、实际 ASR 与打包候选验收。

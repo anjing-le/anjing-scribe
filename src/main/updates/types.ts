@@ -63,7 +63,6 @@ export interface ManifestArtifact {
 export interface ReleaseManifest {
   schemaVersion: 1;
   version: string;
-  publishedAt: string;
   releaseUrl: string;
   artifacts: ManifestArtifact[];
 }

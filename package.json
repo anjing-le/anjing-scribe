@@ -22,7 +22,9 @@
     "dist": "npm run build && electron-builder --mac",
     "dist:dir": "npm run build && electron-builder --mac --dir",
     "package:local": "npm run check && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac --dir --publish never",
-    "package:local:dmg": "npm run check && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg --publish never"
+    "package:local:dmg": "npm run check && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg --publish never",
+    "release:prepare": "node scripts/release/cli.mjs generate",
+    "release:verify": "node scripts/release/cli.mjs verify"
   },
   "dependencies": {
     "@codemirror/commands": "6.10.4",

@@ -46,7 +46,6 @@ function manifest(version: string): Record<string, unknown> {
   return {
     schemaVersion: 1,
     version,
-    publishedAt: "2026-08-05T12:00:00Z",
     releaseUrl: `${base}/tag/${tag}`,
     artifacts: [{ platform: "darwin", arch: "arm64", name: dmg, size: 42, sha256: sha, downloadUrl: `${base}/download/${tag}/${dmg}` }],
   };
