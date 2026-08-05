@@ -34,8 +34,8 @@
 | 架构与历史审计 | 不适用 | 已完成 | 不适用 | 已完成 | `docs/audits/v01-architecture-audit.md` | 处理阶段 1 范围内 P1 |
 | OTA 与发行审计 | 不适用 | 已完成 | 未开始 | 已完成 | `docs/audits/update-distribution-audit.md` | 建立更新领域和发行契约 |
 | 平台能力与版本基线 | 已完成 | 自动验证完成 | 未开始 | 已集成 | `docs/audits/stage1-platform-validation.md` | 阶段 2 已消费稳定契约 |
-| 更新检查闭环 | 已完成 | 自动验证完成 | 未开始 | 完成，等待里程碑提交 | `docs/audits/stage2-update-integration-validation.md` | 阶段 3 接入下载器 |
-| 下载与手动安装 | 未开始 | 未开始 | 未开始 | 未开始 | — | 阶段 3 |
+| 更新检查闭环 | 已完成 | 自动验证完成 | 未开始 | 已集成 | `docs/audits/stage2-update-integration-validation.md` | 阶段 3 已接入下载器 |
+| 下载与手动安装 | 已完成 | 自动验证完成 | 未开始 | 完成，等待里程碑提交 | `docs/audits/stage3-download-validation.md` | 阶段 4 生成真实产物 |
 | CI 与 Release Draft | 未开始 | 未开始 | 未开始 | 未开始 | — | 阶段 4 |
 
 ## 阶段 0 结论
@@ -56,10 +56,16 @@
 
 应用提供非模态更新提示、纯文本更新要点、稍后处理、精确忽略、打开 Release 页面、手动检查和自动检查开关。下载能力明确标为下一阶段。安全审计推动网络层改为最多五跳的手动重定向，并逐跳限制 HTTPS、精确 GitHub 主机/路径和跨 origin 请求头；恶意旧缓存会重新经过当前 parser 并安全失效。最终完整检查通过 23 个测试文件、143 项测试，独立复审 P0/P1/P2 均为 0。
 
+## 阶段 3 结论
+
+已实现仅针对 macOS arm64/x64 固定命名 DMG 的安全下载：专用私有临时目录、`.part` 独占创建、流式 SHA-256、声明/响应/实际大小一致性、1 GiB 上限、严格 GitHub CDN 重定向、取消和退出中止、fsync 与原子 rename。已验证文件记录可在重启后恢复，但每次打开前仍会重新核对路径、类型、device/inode、大小和 hash。
+
+安全审计发现并关闭了外部目录误删 P0、父目录长窗口交换、符号链接跟随和短写 P1。UI 提供进度、取消、校验、失败重试和未签名 DMG 手动安装说明，不提供 `xattr`、终端绕过或静默覆盖。最终完整检查通过 24 个测试文件、173 项测试，P0=0、P1=0；保留同 UID 在身份检查与路径 syscall 之间精确竞速的 P2，当前 Node/Electron 路径式系统 API 无法完全消除。
+
 ## 当前发布状态
 
-- Commit：阶段 0、1 已提交；阶段 2 待提交
-- Push：阶段 0、1 已推送；阶段 2 随里程碑提交推送
+- Commit：阶段 0、1、2 已提交；阶段 3 待提交
+- Push：阶段 0、1、2 已推送；阶段 3 随里程碑提交推送
 - Packaging：未授权、未执行
 - Release：未授权、未执行
 - 仓库公开：已确认方向，尚未执行
@@ -67,4 +73,4 @@
 
 ## 下一步
 
-进入阶段 3：实现当前架构安装包的安全下载、流式 SHA-256 校验、取消与恢复，以及未签名 DMG 的手动安装引导。
+进入阶段 4：建立 macOS arm64/x64 CI 构建、固定资产名、checksum、manifest、Release Draft 与人工发布门禁。

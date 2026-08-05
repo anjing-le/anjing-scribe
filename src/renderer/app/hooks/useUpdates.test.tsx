@@ -5,6 +5,7 @@ import type { ScribeDesktopApi, UpdateStatus, UpdatesApi } from "../../../shared
 import { useUpdates } from "./useUpdates";
 
 const capabilities = { check: true, download: "unavailable", installation: "manual" } as const;
+const transferCapabilities = { ...capabilities, download: "available" } as const;
 const release = {
   version: "0.2.0",
   publishedAt: "2026-08-05T12:00:00Z",
@@ -45,9 +46,19 @@ function installUpdates(initial: UpdateStatus) {
         ignoredVersion: release.version,
       },
     }),
-    download: vi.fn(),
-    cancelDownload: vi.fn(),
-    openDownloaded: vi.fn(),
+    download: vi.fn().mockResolvedValue({
+      ok: true,
+      value: {
+        state: "downloading",
+        operationId: "download-1",
+        capabilities: transferCapabilities,
+        release,
+        receivedBytes: 0,
+        totalBytes: release.asset.sizeBytes,
+      },
+    }),
+    cancelDownload: vi.fn().mockResolvedValue({ ok: true, value: initial }),
+    openDownloaded: vi.fn().mockResolvedValue({ ok: true, value: undefined }),
     openReleasePage: vi.fn().mockResolvedValue({ ok: true, value: undefined }),
     onStatus: vi.fn((next: (status: UpdateStatus) => void) => {
       listener = next;
@@ -107,5 +118,82 @@ describe("useUpdates", () => {
     expect(hook.result.current.status && "release" in hook.result.current.status
       ? hook.result.current.status.release.version
       : null).toBe("0.3.0");
+  });
+
+  it("cancels the active download by operation id and surfaces open failures", async () => {
+    const { updates } = installUpdates(available("check-1"));
+    const hook = renderHook(() => useUpdates());
+    await waitFor(() => expect(hook.result.current.status?.state).toBe("available"));
+    await act(async () => { await hook.result.current.download(); });
+    expect(hook.result.current.status?.state).toBe("downloading");
+    await act(async () => { await hook.result.current.cancelDownload(); });
+    expect(updates.cancelDownload).toHaveBeenCalledWith({ operationId: "download-1" });
+
+    updates.openDownloaded = vi.fn().mockResolvedValue({
+      ok: false,
+      error: { code: "IO_ERROR", message: "安装包无法打开", retryable: true },
+    });
+    await act(async () => { await hook.result.current.openDownloaded(); });
+    expect(hook.result.current.actionError).toBe("安装包无法打开");
+  });
+
+  it("unlocks cancellation from progress events while the main download promise is pending", async () => {
+    const { updates, emit } = installUpdates(available("check-1"));
+    updates.download = vi.fn<UpdatesApi["download"]>(() => new Promise(() => undefined));
+    const hook = renderHook(() => useUpdates());
+    await waitFor(() => expect(hook.result.current.status?.state).toBe("available"));
+    await act(async () => { await hook.result.current.download(); });
+    expect(hook.result.current.busy).toBe(true);
+
+    act(() => emit({
+      state: "downloading",
+      operationId: "download-pending",
+      capabilities: transferCapabilities,
+      release,
+      receivedBytes: 1,
+      totalBytes: release.asset.sizeBytes,
+    }));
+    expect(hook.result.current.busy).toBe(false);
+    await act(async () => { await hook.result.current.cancelDownload(); });
+    expect(updates.cancelDownload).toHaveBeenCalledWith({ operationId: "download-pending" });
+  });
+
+  it("does not let an old download overwrite a newer transfer operation", async () => {
+    const { emit } = installUpdates(available("check-1"));
+    const hook = renderHook(() => useUpdates());
+    await waitFor(() => expect(hook.result.current.status?.state).toBe("available"));
+    act(() => emit({
+      state: "downloading",
+      operationId: "download-old",
+      capabilities: transferCapabilities,
+      release,
+      receivedBytes: 10,
+      totalBytes: 100,
+    }));
+    act(() => emit({
+      state: "downloading",
+      operationId: "download-new",
+      capabilities: transferCapabilities,
+      release,
+      receivedBytes: 20,
+      totalBytes: 100,
+    }));
+    act(() => emit({
+      state: "ready-to-install",
+      operationId: "download-old",
+      capabilities: transferCapabilities,
+      release,
+      installation: "manual",
+    }));
+    expect(hook.result.current.status?.operationId).toBe("download-new");
+    expect(hook.result.current.status?.state).toBe("downloading");
+    act(() => emit({
+      state: "ready-to-install",
+      operationId: "download-new",
+      capabilities: transferCapabilities,
+      release,
+      installation: "manual",
+    }));
+    expect(hook.result.current.status?.state).toBe("ready-to-install");
   });
 });

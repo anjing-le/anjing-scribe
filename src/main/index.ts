@@ -45,11 +45,13 @@ else {
     voiceService = new AsrService(settings);
     updateService = new UpdateService({
       userDataPath: app.getPath("userData"),
+      tempPath: app.getPath("temp"),
       appVersion: app.getVersion(),
       platform: process.platform,
       arch: process.arch,
       fetch: globalThis.fetch,
       openExternal: async (url) => { await shell.openExternal(url); },
+      openPath: (path) => shell.openPath(path),
     });
     await updateService.initialize((await settings.get()).updates?.autoCheck ?? true);
     removeIpcHandlers = registerIpcHandlers({

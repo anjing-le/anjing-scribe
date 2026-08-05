@@ -3,21 +3,29 @@ import type { UpdateStatus } from "../../../shared/contracts";
 interface UpdateNoticeProps {
   status: UpdateStatus | null;
   busy: boolean;
+  actionError: string | null;
+  onCancelDownload(): void;
   onCheck(): void;
   onDefer(): void;
   onDownload(): void;
   onIgnore(): void;
+  onOpenDownloaded(): void;
   onOpenReleasePage(): void;
+  onRetry(): void;
 }
 
 export function UpdateNotice({
   status,
   busy,
+  actionError,
+  onCancelDownload,
   onCheck,
   onDefer,
   onDownload,
   onIgnore,
+  onOpenDownloaded,
   onOpenReleasePage,
+  onRetry,
 }: UpdateNoticeProps) {
   if (!status || status.state === "idle") return null;
   if (status.state === "checking") {
@@ -34,13 +42,60 @@ export function UpdateNotice({
   if (status.state === "error") {
     return (
       <aside className="update-notice update-notice--compact" aria-live="polite">
-        <span>检查更新失败：{status.error.message}</span>
-        <button disabled={busy} onClick={onCheck} type="button">重试</button>
+        <span>{status.source === "download" ? "下载更新失败" : "检查更新失败"}：{status.error.message}</span>
+        <button disabled={busy} onClick={onRetry} type="button">重试</button>
       </aside>
     );
   }
   if (status.state === "ignored") {
     return <aside className="update-notice update-notice--compact" aria-live="polite">已忽略 v{status.ignoredVersion}</aside>;
+  }
+  if (status.state === "downloading") {
+    const total = status.totalBytes > 0 ? status.totalBytes : status.release.asset.sizeBytes;
+    const received = Math.min(Math.max(status.receivedBytes, 0), total);
+    const percent = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0;
+    return (
+      <aside className="update-notice" aria-labelledby="update-notice-title">
+        <ReleaseHeading release={status.release} eyebrow="正在下载" />
+        <div className="update-progress">
+          <div className="update-progress__labels"><span>{percent}%</span><span>{formatBytes(received)} / {formatBytes(total)}</span></div>
+          <progress aria-label="更新下载进度" max={total || 1} value={received} />
+        </div>
+        {actionError && <p className="update-notice__error" role="alert">{actionError}</p>}
+        <div className="update-notice__actions">
+          <button className="button button--quiet" disabled={busy} onClick={onCancelDownload} type="button">取消下载</button>
+        </div>
+      </aside>
+    );
+  }
+  if (status.state === "verifying") {
+    return (
+      <aside className="update-notice" aria-labelledby="update-notice-title" aria-live="polite">
+        <ReleaseHeading release={status.release} eyebrow="正在校验" />
+        <p className="update-notice__boundary">正在核对文件大小与 SHA-256 完整性。完成前不能打开或安装。</p>
+      </aside>
+    );
+  }
+  if (status.state === "ready-to-install") {
+    return (
+      <aside className="update-notice" aria-labelledby="update-notice-title">
+        <ReleaseHeading release={status.release} eyebrow="安装包已校验" />
+        <div className="update-notice__instructions">
+          <p>这是未签名应用，需要你手动完成安装：</p>
+          <ol>
+            <li>点击“打开安装包”，确认安装包窗口已经出现。</li>
+            <li>保存稿件并退出当前旧版静写。</li>
+            <li>将静写拖入 Applications（应用程序）并确认替换。</li>
+            <li>若 macOS 阻止首次打开，请前往“系统设置 → 隐私与安全性”，选择“仍要打开”。</li>
+          </ol>
+        </div>
+        {actionError && <p className="update-notice__error" role="alert">{actionError}</p>}
+        <div className="update-notice__actions">
+          <button className="button button--quiet" disabled={busy} onClick={onOpenReleasePage} type="button">查看 Release 页面</button>
+          <button className="button button--primary" disabled={busy} onClick={onOpenDownloaded} type="button">打开安装包</button>
+        </div>
+      </aside>
+    );
   }
   if (status.state !== "available") return null;
 
@@ -71,6 +126,21 @@ export function UpdateNotice({
         </button>
       </div>
     </aside>
+  );
+}
+
+function ReleaseHeading({ release, eyebrow }: {
+  release: Extract<UpdateStatus, { state: "available" }>["release"];
+  eyebrow: string;
+}) {
+  return (
+    <div className="update-notice__heading">
+      <div>
+        <span className="drawer-eyebrow">{eyebrow}</span>
+        <h2 id="update-notice-title">静写 v{release.version}</h2>
+      </div>
+      <time dateTime={release.publishedAt}>{formatDate(release.publishedAt)}</time>
+    </div>
   );
 }
 

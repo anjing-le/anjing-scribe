@@ -131,6 +131,10 @@ function parseManifestArtifact(raw: unknown, release: StableRelease): ManifestAr
   const arch = string(input.arch, "架构", 16) as UpdateArchitecture;
   if (!PLATFORMS.includes(platform) || !ARCHITECTURES.includes(arch)) throw new Error("platform/arch");
   const name = string(input.name, "资产名称", 256);
+  const expectedName = platform === "darwin"
+    ? `anjing-scribe-${release.version}-macos-${arch}.dmg`
+    : `anjing-scribe-${release.version}-windows-${arch}.exe`;
+  if (name !== expectedName) throw new Error("artifact name mismatch");
   const size = integer(input.size, "资产大小");
   const sha256 = string(input.sha256, "SHA-256", 64);
   if (!SHA256.test(sha256)) throw new Error("sha256");

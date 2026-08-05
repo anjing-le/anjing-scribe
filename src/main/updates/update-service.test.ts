@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -55,14 +56,28 @@ function json(value: unknown): Response {
   return new Response(JSON.stringify(value), { status: 200 });
 }
 
+function downloadable(bytes: Uint8Array): { release: Record<string, unknown>; manifest: Record<string, unknown> } {
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  const releaseValue = release("0.2.0");
+  const assets = releaseValue.assets as Array<Record<string, unknown>>;
+  assets[0] = { ...assets[0], size: bytes.length, digest: `sha256:${digest}` };
+  const manifestValue = manifest("0.2.0");
+  const artifacts = manifestValue.artifacts as Array<Record<string, unknown>>;
+  artifacts[0] = { ...artifacts[0], size: bytes.length, sha256: digest };
+  return { release: releaseValue, manifest: manifestValue };
+}
+
 async function createService(fetchMock: typeof fetch, openExternal = vi.fn().mockResolvedValue(undefined)): Promise<UpdateService> {
+  const root = await temporaryRoot();
   const service = new UpdateService({
-    userDataPath: await temporaryRoot(),
+    userDataPath: root,
+    tempPath: root,
     appVersion: "0.1.0",
     platform: "darwin",
     arch: "arm64",
     fetch: fetchMock,
     openExternal,
+    openPath: vi.fn().mockResolvedValue(""),
     setTimer: () => ({}) as ReturnType<typeof setTimeout>,
     clearTimer: () => undefined,
   });
@@ -167,11 +182,13 @@ describe("UpdateService", () => {
       .mockResolvedValueOnce(json(manifest("0.2.0")));
     const service = new UpdateService({
       userDataPath: root,
+      tempPath: root,
       appVersion: "0.1.0",
       platform: "darwin",
       arch: "arm64",
       fetch: fetchMock,
       openExternal: vi.fn(),
+      openPath: vi.fn().mockResolvedValue(""),
       setTimer: () => ({}) as ReturnType<typeof setTimeout>,
       clearTimer: () => undefined,
     });
@@ -202,13 +219,16 @@ describe("UpdateService", () => {
     const callbacks: Array<() => void> = [];
     const cleared: unknown[] = [];
     const fetchMock = vi.fn<typeof fetch>();
+    const root = await temporaryRoot();
     const service = new UpdateService({
-      userDataPath: await temporaryRoot(),
+      userDataPath: root,
+      tempPath: root,
       appVersion: "0.1.0",
       platform: "darwin",
       arch: "arm64",
       fetch: fetchMock,
       openExternal: vi.fn(),
+      openPath: vi.fn().mockResolvedValue(""),
       setTimer: (callback) => {
         callbacks.push(callback);
         return { id: callbacks.length } as unknown as ReturnType<typeof setTimeout>;
@@ -231,5 +251,148 @@ describe("UpdateService", () => {
     callbacks[1]!();
     await Promise.resolve();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("downloads only the current verified release and opens it after revalidation", async () => {
+    const root = await temporaryRoot();
+    const bytes = new TextEncoder().encode("installable dmg");
+    const fixture = downloadable(bytes);
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(json(fixture.release))
+      .mockResolvedValueOnce(json(fixture.manifest))
+      .mockResolvedValueOnce(new Response(bytes));
+    const openPath = vi.fn().mockResolvedValue("");
+    const service = new UpdateService({ userDataPath: root, tempPath: root, appVersion: "0.1.0", platform: "darwin", arch: "arm64", fetch: fetchMock, openExternal: vi.fn(), openPath });
+    await service.initialize(false);
+    await service.check("manual");
+    await expect(service.download("0.2.1")).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
+    await expect(service.download("0.2.0")).resolves.toMatchObject({ state: "ready-to-install", installation: "manual" });
+    await service.openDownloaded("0.2.0");
+    expect(openPath).toHaveBeenCalledWith(expect.stringMatching(/anjing-scribe-updates\/anjing-scribe-0\.2\.0-macos-arm64\.dmg$/));
+    service.dispose();
+  });
+
+  it("cancels the exact active operation and returns to available", async () => {
+    const root = await temporaryRoot();
+    const fixture = downloadable(new Uint8Array([1]));
+    let startDownload!: () => void;
+    const downloading = new Promise<void>((resolve) => { startDownload = resolve; });
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(json(fixture.release))
+      .mockResolvedValueOnce(json(fixture.manifest))
+      .mockImplementationOnce((_url, init) => new Promise((_resolve, reject) => {
+        startDownload();
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("abort", "AbortError")));
+      }));
+    const service = new UpdateService({ userDataPath: root, tempPath: root, appVersion: "0.1.0", platform: "darwin", arch: "arm64", fetch: fetchMock, openExternal: vi.fn(), openPath: vi.fn() });
+    await service.initialize(false);
+    await service.check("manual");
+    const pending = service.download("0.2.0");
+    await downloading;
+    const operationId = service.getStatus().operationId;
+    await expect(service.cancelDownload("stale-operation")).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
+    await expect(service.cancelDownload(operationId)).resolves.toMatchObject({ state: "available" });
+    await expect(pending).resolves.toMatchObject({ state: "available" });
+    service.dispose();
+  });
+
+  it("recovers a verified artifact after restart but refuses a later tampered file", async () => {
+    const root = await temporaryRoot();
+    const bytes = new TextEncoder().encode("persistent dmg");
+    const fixture = downloadable(bytes);
+    const first = new UpdateService({
+      userDataPath: root, tempPath: root, appVersion: "0.1.0", platform: "darwin", arch: "arm64",
+      fetch: vi.fn<typeof fetch>().mockResolvedValueOnce(json(fixture.release)).mockResolvedValueOnce(json(fixture.manifest)).mockResolvedValueOnce(new Response(bytes)),
+      openExternal: vi.fn(), openPath: vi.fn().mockResolvedValue(""),
+    });
+    await first.initialize(false);
+    await first.check("manual");
+    await first.download("0.2.0");
+    first.dispose();
+
+    const openPath = vi.fn().mockResolvedValue("");
+    const second = new UpdateService({ userDataPath: root, tempPath: root, appVersion: "0.1.0", platform: "darwin", arch: "arm64", fetch: vi.fn(), openExternal: vi.fn(), openPath });
+    await second.initialize(false);
+    expect(second.getStatus()).toMatchObject({ state: "ready-to-install", release: { version: "0.2.0" } });
+    const saved = JSON.parse(await readFile(join(root, "update-state.json"), "utf8")) as { verifiedArtifact: { path: string } };
+    await writeFile(saved.verifiedArtifact.path, "tampered");
+    await expect(second.openDownloaded("0.2.0")).rejects.toMatchObject({ code: "UPDATE_INTEGRITY_FAILED" });
+    expect(openPath).not.toHaveBeenCalled();
+    second.dispose();
+  });
+
+  it("does not delete an outside sentinel when the dedicated directory is replaced by a symlink", async () => {
+    const root = await temporaryRoot();
+    const outside = await temporaryRoot();
+    const bytes = new TextEncoder().encode("persistent dmg");
+    const fixture = downloadable(bytes);
+    const first = new UpdateService({
+      userDataPath: root, tempPath: root, appVersion: "0.1.0", platform: "darwin", arch: "arm64",
+      fetch: vi.fn<typeof fetch>().mockResolvedValueOnce(json(fixture.release)).mockResolvedValueOnce(json(fixture.manifest)).mockResolvedValueOnce(new Response(bytes)),
+      openExternal: vi.fn(), openPath: vi.fn(),
+    });
+    await first.initialize(false);
+    await first.check("manual");
+    await first.download("0.2.0");
+    first.dispose();
+    const name = "anjing-scribe-0.2.0-macos-arm64.dmg";
+    await rm(join(root, "anjing-scribe-updates"), { recursive: true });
+    await writeFile(join(outside, name), "outside sentinel");
+    await symlink(outside, join(root, "anjing-scribe-updates"));
+
+    const second = new UpdateService({ userDataPath: root, tempPath: root, appVersion: "0.1.0", platform: "darwin", arch: "arm64", fetch: vi.fn(), openExternal: vi.fn(), openPath: vi.fn() });
+    await second.initialize(false);
+    expect(second.getStatus().state).toBe("idle");
+    await expect(readFile(join(outside, name), "utf8")).resolves.toBe("outside sentinel");
+    second.dispose();
+  });
+
+  it("detects a reverify-to-openPath exchange and does not invoke shell", async () => {
+    const root = await temporaryRoot();
+    const bytes = new TextEncoder().encode("installable dmg");
+    const fixture = downloadable(bytes);
+    const openPath = vi.fn().mockResolvedValue("");
+    let recordPath = "";
+    const service = new UpdateService({
+      userDataPath: root, tempPath: root, appVersion: "0.1.0", platform: "darwin", arch: "arm64",
+      fetch: vi.fn<typeof fetch>().mockResolvedValueOnce(json(fixture.release)).mockResolvedValueOnce(json(fixture.manifest)).mockResolvedValueOnce(new Response(bytes)),
+      openExternal: vi.fn(), openPath,
+      beforeOpenPath: async () => {
+        const saved = JSON.parse(await readFile(join(root, "update-state.json"), "utf8")) as { verifiedArtifact: { path: string } };
+        recordPath = saved.verifiedArtifact.path;
+        const outside = join(root, "outside.dmg");
+        await writeFile(outside, "outside");
+        await rm(recordPath);
+        await symlink(outside, recordPath);
+      },
+    });
+    await service.initialize(false);
+    await service.check("manual");
+    await service.download("0.2.0");
+    await expect(service.openDownloaded("0.2.0")).rejects.toMatchObject({ code: "UPDATE_INTEGRITY_FAILED" });
+    expect(openPath).not.toHaveBeenCalled();
+    expect(recordPath).not.toBe("");
+    service.dispose();
+  });
+
+  it("keeps a verified artifact when shell.openPath reports an ordinary error", async () => {
+    const root = await temporaryRoot();
+    const bytes = new TextEncoder().encode("retryable dmg");
+    const fixture = downloadable(bytes);
+    const openPath = vi.fn().mockResolvedValueOnce("Finder unavailable").mockResolvedValueOnce("");
+    const service = new UpdateService({
+      userDataPath: root, tempPath: root, appVersion: "0.1.0", platform: "darwin", arch: "arm64",
+      fetch: vi.fn<typeof fetch>().mockResolvedValueOnce(json(fixture.release)).mockResolvedValueOnce(json(fixture.manifest)).mockResolvedValueOnce(new Response(bytes)),
+      openExternal: vi.fn(), openPath,
+    });
+    await service.initialize(false);
+    await service.check("manual");
+    await service.download("0.2.0");
+    await expect(service.openDownloaded("0.2.0")).rejects.toMatchObject({ code: "UPDATE_DOWNLOAD_FAILED" });
+    const saved = JSON.parse(await readFile(join(root, "update-state.json"), "utf8")) as { verifiedArtifact?: { path: string } };
+    expect(saved.verifiedArtifact).toBeDefined();
+    await expect(readFile(saved.verifiedArtifact!.path)).resolves.toEqual(Buffer.from(bytes));
+    await expect(service.openDownloaded("0.2.0")).resolves.toBeUndefined();
+    service.dispose();
   });
 });

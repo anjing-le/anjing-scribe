@@ -5,6 +5,10 @@ export type UpdatePlatform = "darwin" | "win32";
 export type UpdateArchitecture = "arm64" | "x64";
 
 export type UpdateErrorCode =
+  | "CANCELLED"
+  | "DOWNLOAD_FAILED"
+  | "INTEGRITY_FAILED"
+  | "IO_ERROR"
   | "NETWORK_ERROR"
   | "TIMEOUT"
   | "RATE_LIMITED"

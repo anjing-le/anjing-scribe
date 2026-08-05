@@ -923,12 +923,16 @@ export function App() {
       />
 
       <UpdateNotice
+        actionError={updates.actionError}
         busy={updates.busy}
+        onCancelDownload={() => void updates.cancelDownload()}
         onCheck={() => void updates.check()}
         onDefer={() => void updates.defer()}
         onDownload={() => void updates.download()}
         onIgnore={() => void updates.ignore()}
+        onOpenDownloaded={() => void updates.openDownloaded()}
         onOpenReleasePage={() => void updates.openReleasePage()}
+        onRetry={() => void updates.retry()}
         status={updates.status}
       />
 

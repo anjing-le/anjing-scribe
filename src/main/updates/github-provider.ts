@@ -154,6 +154,43 @@ function validateSecureUrl(raw: string): URL {
   return url;
 }
 
+export async function fetchReleaseAssetResponse(
+  fetchImpl: typeof globalThis.fetch,
+  rawUrl: string,
+  signal: AbortSignal,
+  userAgent: string,
+): Promise<Response> {
+  let currentUrl = validateInitialUrl(rawUrl, "release-asset");
+  const visited = new Set<string>();
+  for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
+    if (visited.has(currentUrl)) throw new UpdateError("DOWNLOAD_FAILED", "下载地址出现循环跳转");
+    visited.add(currentUrl);
+    let response: Response;
+    try {
+      response = await fetchImpl(currentUrl, {
+        method: "GET",
+        headers: { "User-Agent": userAgent },
+        redirect: "manual",
+        signal,
+      });
+    } catch (error) {
+      if (signal.aborted) throw new UpdateError("CANCELLED", "已取消下载", { cause: error });
+      throw new UpdateError("DOWNLOAD_FAILED", "下载安装包时网络连接失败", { retryable: true, cause: error });
+    }
+    if (!isRedirect(response.status)) {
+      validateHopUrl(currentUrl, "release-asset", redirects > 0);
+      return response;
+    }
+    if (redirects === MAX_REDIRECTS) throw new UpdateError("DOWNLOAD_FAILED", "下载地址跳转次数过多");
+    const location = response.headers.get("location");
+    if (!location || !/^https:\/\//i.test(location)) {
+      throw new UpdateError("DOWNLOAD_FAILED", "下载地址包含不安全的跳转");
+    }
+    currentUrl = validateHopUrl(location, "release-asset", true);
+  }
+  throw new UpdateError("DOWNLOAD_FAILED", "下载地址跳转次数过多");
+}
+
 async function assertSuccess(response: Response, resetAt?: number): Promise<void> {
   if (response.status === 403 || response.status === 429) {
     const retryAfter = response.headers.get("retry-after");

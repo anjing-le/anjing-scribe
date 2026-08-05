@@ -4,12 +4,14 @@ import { join } from "node:path";
 import { atomicWriteFile } from "../atomic-file";
 import { parseReleaseManifest, parseStableRelease } from "./parser";
 import type { UpdateCache } from "./types";
+import type { VerifiedArtifact } from "./artifact-downloader";
 
 export interface PersistedUpdateState {
   version: 1;
   autoCheck: boolean;
   ignoredVersion: string;
   cache: UpdateCache;
+  verifiedArtifact?: VerifiedArtifact;
 }
 
 export const DEFAULT_UPDATE_STATE: PersistedUpdateState = {
@@ -87,5 +89,17 @@ function parseState(value: unknown): PersistedUpdateState {
     cache.release = release;
     cache.manifest = parseReleaseManifest(cacheInput.manifest, release);
   }
-  return { version: 1, autoCheck: input.autoCheck, ignoredVersion: input.ignoredVersion, cache };
+  let verifiedArtifact: VerifiedArtifact | undefined;
+  if (input.verifiedArtifact !== undefined) {
+    if (typeof input.verifiedArtifact !== "object" || input.verifiedArtifact === null || Array.isArray(input.verifiedArtifact)) throw new Error("invalid verified artifact");
+    const artifact = input.verifiedArtifact as Record<string, unknown>;
+    if (
+      typeof artifact.version !== "string" || typeof artifact.path !== "string" || typeof artifact.name !== "string" ||
+      !Number.isSafeInteger(artifact.size) || (artifact.size as number) <= 0 ||
+      typeof artifact.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(artifact.sha256) ||
+      typeof artifact.verifiedAt !== "string" || !Number.isFinite(Date.parse(artifact.verifiedAt))
+    ) throw new Error("invalid verified artifact");
+    verifiedArtifact = artifact as unknown as VerifiedArtifact;
+  }
+  return { version: 1, autoCheck: input.autoCheck, ignoredVersion: input.ignoredVersion, cache, ...(verifiedArtifact ? { verifiedArtifact } : {}) };
 }

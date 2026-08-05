@@ -67,6 +67,18 @@ export function registerIpcHandlers(services: DesktopServices): () => void {
     assertRecord(request, "忽略更新参数");
     return services.updates.ignore(assertString(request.version, "更新版本", { min: 1, max: 128, trim: true }));
   });
+  handle(IPC.updates.download, (_event, request) => {
+    assertRecord(request, "下载更新参数");
+    return services.updates.download(assertString(request.version, "更新版本", { min: 1, max: 128, trim: true }));
+  });
+  handle(IPC.updates.cancelDownload, (_event, request) => {
+    assertRecord(request, "取消下载参数");
+    return services.updates.cancelDownload(assertIdentifier(request.operationId, "下载操作标识"));
+  });
+  handle(IPC.updates.openDownloaded, (_event, request) => {
+    assertRecord(request, "打开安装包参数");
+    return services.updates.openDownloaded(assertString(request.version, "更新版本", { min: 1, max: 128, trim: true }));
+  });
   handle(IPC.updates.openReleasePage, (_event, request) => {
     assertRecord(request, "打开更新页面参数");
     return services.updates.openReleasePage(assertString(request.version, "更新版本", { min: 1, max: 128, trim: true }));
