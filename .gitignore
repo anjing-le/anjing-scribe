@@ -2,11 +2,10 @@ node_modules/
 dist/
 dist-electron/
 out/
-release/
+/release/
 coverage/
 .DS_Store
 *.log
 .env
 .env.*
 !.env.example
-
