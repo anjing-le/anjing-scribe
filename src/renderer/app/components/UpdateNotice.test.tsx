@@ -45,7 +45,7 @@ describe("UpdateNotice", () => {
     expect(screen.getByText(/<img src=x/)).toBeTruthy();
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByText(/2.0 MB/)).toBeTruthy();
-    expect(screen.getByText(/未签名/)).toBeTruthy();
+    expect(screen.getByText(/待下载的安装包未签名、未公证/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "下载更新（下一阶段）" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "打开 Release 页面" }));
     expect(handlers.onOpenReleasePage).toHaveBeenCalled();
@@ -142,6 +142,7 @@ describe("UpdateNotice", () => {
       />,
     );
     expect(screen.getByText(/退出当前旧版静写/)).toBeTruthy();
+    expect(screen.getByText(/这个安装包未签名、未公证/)).toBeTruthy();
     expect(screen.getByText(/拖入 Applications/)).toBeTruthy();
     expect(screen.getByText(/系统设置 → 隐私与安全性/)).toBeTruthy();
     expect(screen.getByText(/仍要打开/)).toBeTruthy();
