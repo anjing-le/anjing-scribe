@@ -13,11 +13,11 @@
 </p>
 
 <p align="center">
-  <code>macOS 13+</code>&nbsp;&nbsp;<code>Local-first</code>&nbsp;&nbsp;<code>Markdown</code>&nbsp;&nbsp;<code>v0.1.1 · release candidate</code>
+  <code>macOS 13+</code>&nbsp;&nbsp;<code>Local-first</code>&nbsp;&nbsp;<code>Markdown</code>&nbsp;&nbsp;<code>v0.1.2 · release candidate</code>
 </p>
 
 > [!NOTE]
-> v0.1.1 是静写的首个双架构发行候选。当前代码已实现检查更新、展示更新说明、用户决策、安全下载、完整性校验和手动安装引导；不提供签名或公证后的安装包。
+> v0.1.2 是静写的 OTA 验证发行候选。当前代码已实现检查更新、展示更新说明、用户决策、安全下载、完整性校验和手动安装引导；不提供签名或公证后的安装包。
 
 ## 静写是什么
 

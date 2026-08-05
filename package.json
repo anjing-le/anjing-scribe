@@ -1,6 +1,6 @@
 {
   "name": "anjing-scribe",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "静写：一款本地优先、语音友好、AI 辅助的 macOS Markdown 写作应用。",
   "license": "MIT",

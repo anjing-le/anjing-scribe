@@ -81,7 +81,7 @@ export function UpdateNotice({
       <aside className="update-notice" aria-labelledby="update-notice-title">
         <ReleaseHeading release={status.release} eyebrow="安装包已校验" />
         <div className="update-notice__instructions">
-          <p>这是未签名应用，需要你手动完成安装：</p>
+          <p>这个安装包未签名、未公证，需要你手动完成安装：</p>
           <ol>
             <li>点击“打开安装包”，确认安装包窗口已经出现。</li>
             <li>保存稿件并退出当前旧版静写。</li>
@@ -115,7 +115,7 @@ export function UpdateNotice({
         {release.asset.name} · {formatBytes(release.asset.sizeBytes)}
       </p>
       <p className="update-notice__boundary">
-        当前版本未签名，更新需要由你确认并手动安装；检查失败不会影响写作与保存。
+        待下载的安装包未签名、未公证，更新需要由你确认并手动安装；检查失败不会影响写作与保存。
       </p>
       <div className="update-notice__actions">
         <button className="button button--quiet" disabled={busy} onClick={onDefer} type="button">稍后</button>
