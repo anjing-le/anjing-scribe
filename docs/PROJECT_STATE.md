@@ -80,6 +80,8 @@
 
 获得打包授权后，已在本机 arm64 生成 `.app` 与 `anjing-scribe-0.1.0-macos-arm64.dmg`。DMG 的系统镜像校验、SHA-256、Bundle 版本、主程序与 sherpa 原生架构、未签名边界、挂载布局及从镜像复制后的进程启动均已验证；证据见 `docs/audits/stage5-arm64-package-validation.md`。该结果只代表 Apple Silicon 本地候选，不代表窗口内功能、Intel、双架构 Draft 或真实 OTA 通过。
 
+首次双架构演练使用不可移动的 `v0.1.0` Tag，Run `30987492353` 中 arm64 构建成功，x64 在原生依赖检查阶段失败，assemble 与 Draft job 按设计跳过，没有创建 Release。根因是 arm64 开发机生成的 lockfile 缺少 npm 官方已发布的 `sherpa-onnx-darwin-x64@1.13.4`；修复候选提升为 `0.1.1`，补齐带 SHA-512 完整性信息的 x64 lock entry，并让普通 `verify:native` 同时守卫两种 macOS 架构，防止回归。
+
 ## 当前发布状态
 
 - Commit：阶段 0、1、2、3、4 已分别提交；阶段 5 验收记录待提交

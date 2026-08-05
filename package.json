@@ -1,6 +1,6 @@
 {
   "name": "anjing-scribe",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "静写：一款本地优先、语音友好、AI 辅助的 macOS Markdown 写作应用。",
   "license": "MIT",
@@ -13,7 +13,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "preview": "electron-vite preview",
-    "verify:native": "node -e \"require('sherpa-onnx-node'); console.log('sherpa-onnx-node ready:', process.platform, process.arch)\"",
+    "verify:native": "node scripts/verify-native-lock.mjs && node -e \"require('sherpa-onnx-node'); console.log('sherpa-onnx-node ready:', process.platform, process.arch)\"",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
