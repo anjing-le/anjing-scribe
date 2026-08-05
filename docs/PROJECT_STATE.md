@@ -18,14 +18,14 @@
 
 ## 当前基线
 
-- 分支：`agent/macos-ota-foundation`
-- 发行候选提交：`2dbc46924d4259c67740b81fab7e2810a417a22e`
+- 默认分支：`main`；本次验收交接文档分支：`agent/ota-acceptance-handoff`
+- 当前稳定版：`v0.1.2`（Tag 递归解引用到 `946898c5371672bde92cde277094945f58201a41`）
 - 当前平台：macOS arm64
 - `npm run check`：通过
 - 自动化测试：26 个文件、196 项通过
-- 远程 CI：普通 CI Run `30990770714` 通过；双架构 Draft Run `30990895156` 完成两架构构建、聚合和 Draft 创建
+- 远程 CI：PR #2 push/PR 检查通过；`v0.1.2` 双架构 Release Run `31017451504` 全部成功
 - 本地验收：Apple Silicon 开发版与打包应用进程已成功启动，本机 DMG 已校验；窗口内 GUI、IME、强退恢复闭环、实际 ASR 和真实 AI 尚未验收
-- 生产验收：未开始
+- 生产验收：公开发行与匿名更新源自动验收通过；干净用户机 GUI/OTA 实测待执行
 
 ## 角色进度
 
@@ -82,16 +82,20 @@
 
 首次双架构演练使用不可移动的 `v0.1.0` Tag，Run `30987492353` 中 arm64 构建成功，x64 在原生依赖检查阶段失败，assemble 与 Draft job 按设计跳过，没有创建 Release。根因是 arm64 开发机生成的 lockfile 缺少 npm 官方已发布的 `sherpa-onnx-darwin-x64@1.13.4`；修复候选提升为 `0.1.1`，补齐带 SHA-512 完整性信息的 x64 lock entry，并让普通 `verify:native` 同时守卫两种 macOS 架构，防止回归。
 
-`v0.1.1` Run `30990895156` 中 arm64/x64 原生依赖、完整检查、DMG 构建和聚合复验全部通过，并成功创建包含五个完整资产的 Draft Release。原后置检查因 GitHub 按 Tag API 不返回 Draft 而误报失败；现改为 `gh release view` 加受测试的严格 Draft 契约，当前真实 Draft 已通过新验证。Draft 未发布，仓库仍为 private。
+`v0.1.1` Run `30990895156` 中 arm64/x64 原生依赖、完整检查、DMG 构建和聚合复验全部通过，并成功创建包含五个完整资产的 Draft Release。原后置检查因 GitHub 按 Tag API 不返回 Draft 而误报失败；现改为 `gh release view` 加受测试的严格 Draft 契约。该次演练结束时 Draft 尚未发布、仓库仍为 private；随后按下述发布门禁完成公开。
+
+仓库现已公开，PR #1 将完整首发基础合并到 `main`；Release immutability 已在首次 stable 前启用。`v0.1.1` 作为版本 A 发布后，匿名仓库、Tag、Release 页面、manifest 和两架构资产可访问，Release 为 stable 且 `immutable=true`。
+
+PR #2 提供真实的用户可见版本 B：更新提示明确区分“待下载的安装包”未签名、未公证，并补充对应测试。`v0.1.2` Run `31017451504` 的 prepare、arm64/x64 原生构建、26/196 检查、DMG、assemble 与修复后的 Draft 后置验证全部成功。远端 Draft 下载回验和两份 `hdiutil verify` 通过后发布 stable，Release 为 `immutable=true`。无 Token 请求 `/releases/latest` 返回 v0.1.2，manifest 与 API 中两架构资产的名称、大小、URL 和 SHA-256 完全一致，两份 DMG 匿名 Range 下载返回 206。
 
 ## 当前发布状态
 
-- Commit / Push：阶段 0 至当前发行候选修复均已分阶段提交并推送；本次 Draft 后置验证修复待里程碑提交
-- Packaging：arm64/x64 未签名 DMG 已由真实原生 runner 构建；本机 arm64 完成静态、镜像与启动验证，x64 用户机功能未验收
-- Release：`v0.1.1` Draft 已创建且资产完整；未发布 stable
-- 仓库公开：已确认方向，尚未执行
-- Production acceptance：未开始
+- Commit / Push：阶段提交均已推送；PR #1、#2 已合并到 `main`
+- Packaging：v0.1.1 与 v0.1.2 的 arm64/x64 未签名 DMG 均由真实原生 runner 构建并完成远端资产回验
+- Release：v0.1.1、v0.1.2 均已公开发布为不可变 stable；latest 为 v0.1.2
+- 仓库公开：已完成
+- Production acceptance：发行源、匿名访问与 A→B 服务端契约通过；另一台干净 Mac 的用户交互与安装升级实测待执行
 
 ## 下一步
 
-继续阶段 5：完成 Draft 后置验证修复提交；随后人工编辑 Draft 更新要点，在 Apple Silicon 与 Intel 用户机完成 GUI、IME、保存、恢复、ASR/AI 验收。仓库公开和稳定版发布仍需单独门禁，之后用两个公开稳定版本 A→B 完成干净 Mac OTA。
+使用 `docs/ACCEPTANCE_PROMPT_V011_TO_V012.md` 在另一台干净 Mac 上完成 v0.1.1 → v0.1.2 用户交互实测；Apple Silicon 与 Intel 分别记录。通过后进入下一轮产品功能迭代。
