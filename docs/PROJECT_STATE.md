@@ -19,11 +19,12 @@
 ## 当前基线
 
 - 分支：`agent/macos-ota-foundation`
-- 基线提交：`12974f3ae399ce6f55c79540d3ccf5d9b0ba0a56`
+- 基线提交：`cbf465a015fefbb6363c57a07005a413fc124788`
 - 当前平台：macOS arm64
 - `npm run check`：通过
-- 自动化测试：17 个文件、76 项通过
-- 本地验收：部分完成；GUI、IME、实际 ASR、真实 AI、`.app` / DMG 尚未验收
+- 自动化测试：25 个文件、187 项通过
+- 远程 CI：GitHub Actions run `30985787852` 通过（Ubuntu 24.04，提交 `cbf465a`）
+- 本地验收：Apple Silicon 开发版主进程、preload、renderer 和 Electron 窗口进程已成功启动；窗口内 GUI、IME、强退恢复闭环、实际 ASR、真实 AI、`.app` / DMG 尚未验收
 - 生产验收：未开始
 
 ## 角色进度
@@ -36,7 +37,8 @@
 | 平台能力与版本基线 | 已完成 | 自动验证完成 | 未开始 | 已集成 | `docs/audits/stage1-platform-validation.md` | 阶段 2 已消费稳定契约 |
 | 更新检查闭环 | 已完成 | 自动验证完成 | 未开始 | 已集成 | `docs/audits/stage2-update-integration-validation.md` | 阶段 3 已接入下载器 |
 | 下载与手动安装 | 已完成 | 自动验证完成 | 未开始 | 已集成 | `docs/audits/stage3-download-validation.md` | 阶段 4 已建立产物契约 |
-| CI 与 Release Draft | 已完成 | 静态与工具验证完成 | 未开始 | 完成，等待里程碑提交 | `docs/audits/stage4-ci-validation.md` | 阶段 5 真实 runner 演练 |
+| CI 与 Release Draft | 已完成 | 静态与工具验证完成 | 分支 CI 已通过 | 已集成 | `docs/audits/stage4-ci-validation.md` | macOS 双架构与 Draft 演练 |
+| 阶段 5 集成验收 | 不适用 | 自动检查与进程启动通过 | 未开始 | 进行中 | GitHub Actions run `30985787852` | GUI 强退恢复、实际 ASR/AI、打包候选 |
 
 ## 阶段 0 结论
 
@@ -68,10 +70,16 @@
 
 供应链审计推动整条流水线绑定 prepare 阶段确认的不可变 commit SHA，Draft 创建前再次递归解引用远端 Tag；所有官方 Actions 均固定完整 commit SHA。只有最终 Draft job 拥有 `contents: write`，且 Token 仅进入最终 shell step。Draft-first manifest 已移除无法预知的 `publishedAt`，UI 日期只取人工发布后 GitHub API 的 `published_at`。本地完整检查通过 25 个测试文件、187 项测试，P0/P1/P2 均为 0；真实双架构 runner、DMG、artifact 和 Draft Release 尚未演练。
 
+## 阶段 5 进展
+
+远程功能分支在提交 `cbf465a` 上完成首次 push CI，GitHub Actions run `30985787852` 通过依赖安装、原生模块检查、25 个测试文件、187 项测试和生产编译。本机 Apple Silicon 也再次通过 `npm run check`；补齐一次曾中断安装而缺失的 Electron 运行时二进制后，`npm run dev` 成功启动主进程、preload、renderer、BrowserWindow 及其辅助进程，随后正常终止开发会话。
+
+进程启动只能证明开发运行链可用，不能代替窗口内产品验收。当前仍有两项 P1 证据缺口：核心 GUI/IME/系统对话框人工冒烟，以及“输入未保存内容、等待恢复写入、强制退出、重启、接受与丢弃恢复稿”的完整应用级闭环。真实 ASR、AI、双架构 DMG 和 Draft Release 同样未验收；在获得打包与发行授权前不执行这些动作。
+
 ## 当前发布状态
 
-- Commit：阶段 0、1、2、3 已提交；阶段 4 待提交
-- Push：阶段 0、1、2、3 已推送；阶段 4 随里程碑提交推送
+- Commit：阶段 0、1、2、3、4 已分别提交；阶段 5 验收记录待提交
+- Push：阶段 0、1、2、3、4 已推送到远程功能分支
 - Packaging：未授权、未执行
 - Release：未授权、未执行
 - 仓库公开：已确认方向，尚未执行
@@ -79,4 +87,4 @@
 
 ## 下一步
 
-进入阶段 5：先观察分支 CI，再规划不创建正式 Release 的双架构 workflow 演练；同时完成应用 GUI、恢复、实际 ASR 与打包候选验收。
+继续阶段 5：先完成开发窗口内 GUI、IME、文件保存与强退恢复人工验收；随后在获得明确授权后制作本机打包候选，再规划不公开 stable Release 的双架构 Draft workflow 演练。
