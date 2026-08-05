@@ -124,7 +124,7 @@ jobs:
         run: |
           mkdir -p release-support/scripts/release
           cp package.json .github/RELEASE_TEMPLATE.md release-support/
-          cp scripts/release/cli.mjs scripts/release/release-contract.mjs release-support/scripts/release/
+          cp scripts/release/cli.mjs scripts/release/release-contract.mjs scripts/release/verify-draft-cli.mjs scripts/release/draft-release-contract.mjs release-support/scripts/release/
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release-support-${{ needs.prepare.outputs.commit }}
@@ -176,5 +176,5 @@ jobs:
           fi
           sed "s/{{VERSION}}/$VERSION/g" release-support/RELEASE_TEMPLATE.md > release-notes.md
           gh release create "$TAG" release-assets/* --draft --title "静写 v$VERSION" --notes-file release-notes.md --verify-tag
-          test "$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq .draft)" = true
-          test "$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq .prerelease)" = false
+          gh release view "$TAG" --json tagName,isDraft,isPrerelease,assets \
+            | node release-support/scripts/release/verify-draft-cli.mjs --tag "$TAG" --version "$VERSION"

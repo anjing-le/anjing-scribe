@@ -19,12 +19,12 @@
 ## 当前基线
 
 - 分支：`agent/macos-ota-foundation`
-- 基线提交：`cbf465a015fefbb6363c57a07005a413fc124788`
+- 发行候选提交：`2dbc46924d4259c67740b81fab7e2810a417a22e`
 - 当前平台：macOS arm64
 - `npm run check`：通过
-- 自动化测试：25 个文件、187 项通过
-- 远程 CI：GitHub Actions run `30985787852` 通过（Ubuntu 24.04，提交 `cbf465a`）
-- 本地验收：Apple Silicon 开发版主进程、preload、renderer 和 Electron 窗口进程已成功启动；窗口内 GUI、IME、强退恢复闭环、实际 ASR、真实 AI、`.app` / DMG 尚未验收
+- 自动化测试：26 个文件、196 项通过
+- 远程 CI：普通 CI Run `30990770714` 通过；双架构 Draft Run `30990895156` 完成两架构构建、聚合和 Draft 创建
+- 本地验收：Apple Silicon 开发版与打包应用进程已成功启动，本机 DMG 已校验；窗口内 GUI、IME、强退恢复闭环、实际 ASR 和真实 AI 尚未验收
 - 生产验收：未开始
 
 ## 角色进度
@@ -37,8 +37,8 @@
 | 平台能力与版本基线 | 已完成 | 自动验证完成 | 未开始 | 已集成 | `docs/audits/stage1-platform-validation.md` | 阶段 2 已消费稳定契约 |
 | 更新检查闭环 | 已完成 | 自动验证完成 | 未开始 | 已集成 | `docs/audits/stage2-update-integration-validation.md` | 阶段 3 已接入下载器 |
 | 下载与手动安装 | 已完成 | 自动验证完成 | 未开始 | 已集成 | `docs/audits/stage3-download-validation.md` | 阶段 4 已建立产物契约 |
-| CI 与 Release Draft | 已完成 | 静态与工具验证完成 | 分支 CI 已通过 | 已集成 | `docs/audits/stage4-ci-validation.md` | macOS 双架构与 Draft 演练 |
-| 阶段 5 集成验收 | 不适用 | 自动检查与进程启动通过 | 未开始 | 进行中 | GitHub Actions run `30985787852` | GUI 强退恢复、实际 ASR/AI、打包候选 |
+| CI 与 Release Draft | 已完成 | 静态、工具与真实 runner 验证完成 | 双架构 Draft 已创建 | 已集成 | `docs/audits/stage5-draft-release-validation.md` | 两架构用户机功能验收 |
+| 阶段 5 集成验收 | 不适用 | 自动检查、打包与进程启动通过 | Draft 待人工验收 | 进行中 | GitHub Actions run `30990895156` | GUI 强退恢复、实际 ASR/AI、干净 Mac OTA |
 
 ## 阶段 0 结论
 
@@ -68,7 +68,7 @@
 
 已建立 PR/push 只读 CI，以及只由稳定 Tag 或人工触发的 macOS Draft Release 流水线。Apple Silicon 与 Intel 分别使用 `macos-15` / `macos-15-intel` 原生 runner，核对机器、Node 和 sherpa 架构后执行完整检查与显式无签名 DMG 构建。发行工具要求恰好两个固定名称 DMG，流式计算 SHA-256，生成两份 checksum 和严格四字段 manifest，并在聚合与 Draft 创建前独立复验。
 
-供应链审计推动整条流水线绑定 prepare 阶段确认的不可变 commit SHA，Draft 创建前再次递归解引用远端 Tag；所有官方 Actions 均固定完整 commit SHA。只有最终 Draft job 拥有 `contents: write`，且 Token 仅进入最终 shell step。Draft-first manifest 已移除无法预知的 `publishedAt`，UI 日期只取人工发布后 GitHub API 的 `published_at`。本地完整检查通过 25 个测试文件、187 项测试，P0/P1/P2 均为 0；真实双架构 runner、DMG、artifact 和 Draft Release 尚未演练。
+供应链审计推动整条流水线绑定 prepare 阶段确认的不可变 commit SHA，Draft 创建前再次递归解引用远端 Tag；所有官方 Actions 均固定完整 commit SHA。只有最终 Draft job 拥有 `contents: write`，且 Token 仅进入最终 shell step。Draft-first manifest 已移除无法预知的 `publishedAt`，UI 日期只取人工发布后 GitHub API 的 `published_at`。真实双架构 runner、DMG、artifact、聚合与 Draft 创建已在 `v0.1.1` 演练中通过；证据见 `docs/audits/stage5-draft-release-validation.md`。
 
 ## 阶段 5 进展
 
@@ -82,15 +82,16 @@
 
 首次双架构演练使用不可移动的 `v0.1.0` Tag，Run `30987492353` 中 arm64 构建成功，x64 在原生依赖检查阶段失败，assemble 与 Draft job 按设计跳过，没有创建 Release。根因是 arm64 开发机生成的 lockfile 缺少 npm 官方已发布的 `sherpa-onnx-darwin-x64@1.13.4`；修复候选提升为 `0.1.1`，补齐带 SHA-512 完整性信息的 x64 lock entry，并让普通 `verify:native` 同时守卫两种 macOS 架构，防止回归。
 
+`v0.1.1` Run `30990895156` 中 arm64/x64 原生依赖、完整检查、DMG 构建和聚合复验全部通过，并成功创建包含五个完整资产的 Draft Release。原后置检查因 GitHub 按 Tag API 不返回 Draft 而误报失败；现改为 `gh release view` 加受测试的严格 Draft 契约，当前真实 Draft 已通过新验证。Draft 未发布，仓库仍为 private。
+
 ## 当前发布状态
 
-- Commit：阶段 0、1、2、3、4 已分别提交；阶段 5 验收记录待提交
-- Push：阶段 0、1、2、3、4 已推送到远程功能分支
-- Packaging：本机 arm64 未签名 `.app` / DMG 已生成并完成静态与启动验证；窗口内功能和 x64 未验收
-- Release：未授权、未执行
+- Commit / Push：阶段 0 至当前发行候选修复均已分阶段提交并推送；本次 Draft 后置验证修复待里程碑提交
+- Packaging：arm64/x64 未签名 DMG 已由真实原生 runner 构建；本机 arm64 完成静态、镜像与启动验证，x64 用户机功能未验收
+- Release：`v0.1.1` Draft 已创建且资产完整；未发布 stable
 - 仓库公开：已确认方向，尚未执行
 - Production acceptance：未开始
 
 ## 下一步
 
-继续阶段 5：完成打包窗口内 GUI、IME、文件保存与强退恢复人工验收；随后规划双架构 Draft workflow 演练与两个公开稳定版本 A→B 的干净 Mac 验收。
+继续阶段 5：完成 Draft 后置验证修复提交；随后人工编辑 Draft 更新要点，在 Apple Silicon 与 Intel 用户机完成 GUI、IME、保存、恢复、ASR/AI 验收。仓库公开和稳定版发布仍需单独门禁，之后用两个公开稳定版本 A→B 完成干净 Mac OTA。
