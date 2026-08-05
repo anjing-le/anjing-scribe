@@ -78,15 +78,17 @@
 
 已新增 `docs/CLEAN_MAC_ACCEPTANCE.md`，把最终生产验收固定为两个真实稳定版本 A→B：先在无源码、无开发依赖且未登录 GitHub 的干净 Mac 上完成 A 的匿名下载、摘要校验、未签名首次启动、保存和恢复，再由 A 完成对 B 的更新说明、稍后、忽略、断网、取消、下载校验和用户手动替换。文档包含可直接交给另一台电脑助手的逐步提示词；单纯下载最新版不计为 OTA 通过。
 
+获得打包授权后，已在本机 arm64 生成 `.app` 与 `anjing-scribe-0.1.0-macos-arm64.dmg`。DMG 的系统镜像校验、SHA-256、Bundle 版本、主程序与 sherpa 原生架构、未签名边界、挂载布局及从镜像复制后的进程启动均已验证；证据见 `docs/audits/stage5-arm64-package-validation.md`。该结果只代表 Apple Silicon 本地候选，不代表窗口内功能、Intel、双架构 Draft 或真实 OTA 通过。
+
 ## 当前发布状态
 
 - Commit：阶段 0、1、2、3、4 已分别提交；阶段 5 验收记录待提交
 - Push：阶段 0、1、2、3、4 已推送到远程功能分支
-- Packaging：未授权、未执行
+- Packaging：本机 arm64 未签名 `.app` / DMG 已生成并完成静态与启动验证；窗口内功能和 x64 未验收
 - Release：未授权、未执行
 - 仓库公开：已确认方向，尚未执行
 - Production acceptance：未开始
 
 ## 下一步
 
-继续阶段 5：先完成开发窗口内 GUI、IME、文件保存与强退恢复人工验收；随后在获得明确授权后制作本机打包候选，再规划不公开 stable Release 的双架构 Draft workflow 演练。
+继续阶段 5：完成打包窗口内 GUI、IME、文件保存与强退恢复人工验收；随后规划双架构 Draft workflow 演练与两个公开稳定版本 A→B 的干净 Mac 验收。
