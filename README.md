@@ -80,7 +80,7 @@ npm run package:local
 - API Key 使用 Electron `safeStorage` 加密，解密能力由 macOS Keychain 保护
 - 语音、AI、文件和设置能力通过受控 IPC 留在 Electron 进程边界内
 
-产品原则见 [docs/PRODUCT.md](./docs/PRODUCT.md)，安装、模型准备、测试与打包见 [docs/LOCAL_TESTING.md](./docs/LOCAL_TESTING.md)。
+产品原则见 [docs/PRODUCT.md](./docs/PRODUCT.md)，安装、模型准备、测试与打包见 [docs/LOCAL_TESTING.md](./docs/LOCAL_TESTING.md)。在另一台没有源码与开发依赖的 Mac 上验证公开安装包和版本更新时，使用[干净 Mac 安装与 OTA 验收协议](./docs/CLEAN_MAC_ACCEPTANCE.md)。
 
 ## Roadmap
 
