@@ -26,6 +26,12 @@ release-manifest-v1.json                         850 bytes
 
 GitHub 报告五个资产均为 `uploaded`、非空并提供 `sha256:` digest。Tag 为 annotated tag，递归解引用后精确指向候选提交。
 
+## 远端下载回验
+
+工作流完成后，使用 `gh release download v0.1.1` 从 GitHub Draft 重新下载五个远端资产，而非复用 runner 或本机构建目录。`npm run release:verify -- --tag v0.1.1` 对下载集执行严格契约和 checksum/manifest 复验并通过；arm64 与 x64 DMG 分别通过 `hdiutil verify`。
+
+两份 DMG 只读挂载后均包含 `静写.app` 与指向 `/Applications` 的拖拽入口，Bundle 版本均为 `0.1.1`。arm64 镜像中的主程序和 `sherpa-onnx.node` 均为 Mach-O arm64；x64 镜像中的两者均为 Mach-O x86_64。该证据确认 GitHub Draft 实际保存的资产保持版本与原生架构一致，不只是 Actions 临时 artifact 正确。
+
 ## 后置验证误判与修复
 
 原工作流在创建后调用 `GET /releases/tags/v0.1.1`；GitHub 对 Draft 的该端点返回 404，因此 job 最终显示失败，但创建和五资产上传已经成功。修复改用能读取 Draft 的 `gh release view --json`，再由受信任提交中的纯契约脚本验证：匹配 Tag、仍为 Draft、不是 prerelease、五个固定资产名、非零大小、`uploaded` 状态及 GitHub SHA-256 digest。
